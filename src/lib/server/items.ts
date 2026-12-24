@@ -8,6 +8,8 @@ import { completeJson } from "./sarvam";
 export const MAX_ITEMS = 3;
 
 const Proposal = z.object({
+  // Listing what the note mentions first makes the model read all of it before it picks.
+  noticed: z.array(z.string()),
   items: z.array(
     z.object({
       kind: z.enum(["event", "health", "person", "errand", "news"]),
@@ -22,11 +24,14 @@ function instructions(name: string, language: string) {
   return `You help someone who lives away from home get ready to call their family.
 You get the transcript of a voice note from ${name}. Pick up to ${MAX_ITEMS} things worth asking about on the next call.
 
-How to choose:
-- Read the whole note first. Prefer what ${name} would be glad to be asked about: something coming up, something they are waiting for, something they made or bought, news about someone.
+First fill noticed: every piece of news, plan, errand, purchase or person in the note, from start to end, a few words each.
+
+Then choose items from it:
+- Prefer what ${name} would be glad to be asked about: something coming up, something they are waiting for, something they made or bought, news about someone.
 - Each item is a separate topic. Two sentences about the same visit are one item.
-- Skip greetings, advice and small talk. Skip any stretch that doesn't make sense, because the speech may have been misheard.
-- Put the most important first. Fewer good items are better than ${MAX_ITEMS} weak ones. If nothing is worth asking about, return an empty list.
+- Skip greetings, advice and small talk.
+- Put the most important first. Give ${MAX_ITEMS} items when the note has ${MAX_ITEMS} separate topics. Give an empty list only when the note is nothing but greetings.
+- Some words may have been misheard. When one topic is garbled, prefer a clear one.
 
 For each item:
 - quote: ${name}'s exact words, copied character for character from the transcript, in the transcript's own language and script. One unbroken stretch of 4 to 20 words that shows the point. Never translate it, fix it or join separate parts.

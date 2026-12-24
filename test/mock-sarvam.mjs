@@ -59,7 +59,7 @@ const routes = {
     return { request_id: "mock", transcript, language_code: "mr-IN", language_probability: 0.9, words };
   },
   "/v2/chat/completions": () => ({
-    choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: JSON.stringify({ items: ITEMS }) } }],
+    choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: JSON.stringify({ noticed: [], items: ITEMS }) } }],
   }),
   "/text-to-speech": () => ({ request_id: "mock", audios: [tone(0.8, 330).toString("base64")] }),
 };
