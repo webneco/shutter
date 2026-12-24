@@ -55,3 +55,24 @@ export function mainLanguage(
   }
   return [...weights].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
+
+const SCRIPTS: Record<BriefLanguage, RegExp> = {
+  "hi-IN": /\p{Script=Devanagari}/gu,
+  "mr-IN": /\p{Script=Devanagari}/gu,
+  "en-IN": /\p{Script=Latin}/gu,
+  "bn-IN": /\p{Script=Bengali}/gu,
+  "gu-IN": /\p{Script=Gujarati}/gu,
+  "kn-IN": /\p{Script=Kannada}/gu,
+  "ml-IN": /\p{Script=Malayalam}/gu,
+  "od-IN": /\p{Script=Oriya}/gu,
+  "pa-IN": /\p{Script=Gurmukhi}/gu,
+  "ta-IN": /\p{Script=Tamil}/gu,
+  "te-IN": /\p{Script=Telugu}/gu,
+};
+
+/** True when most of the text is in the script this language is written in. */
+export function inOwnScript(text: string, language: BriefLanguage): boolean {
+  const letters = text.match(/[\p{L}\p{M}]/gu)?.length ?? 0;
+  const own = text.match(SCRIPTS[language])?.length ?? 0;
+  return letters > 0 && own / letters > 0.6;
+}
