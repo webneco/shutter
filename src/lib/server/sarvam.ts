@@ -44,13 +44,14 @@ function parse<T>(step: Step, schema: z.ZodType<T>, value: unknown): T {
 const Transcription = z.object({
   transcript: z.string(),
   language_code: z.string().nullish(),
+  language_probability: z.number().nullish(),
   words: z
     .array(z.object({ text: z.string(), start: z.number(), end: z.number() }))
     .nullish(),
 });
 
 /** Saaras: speech to text, with the time of every word so quotes can be played back. */
-export async function transcribe(audio: Blob, names: string[]) {
+export async function transcribe(audio: Blob, names: string[], language = "unknown") {
   const data = await call(
     "transcribe",
     "/speech-to-text",
@@ -59,15 +60,20 @@ export async function transcribe(audio: Blob, names: string[]) {
       form.set("file", audio, "part.wav");
       form.set("model", "saaras:v4");
       form.set("mode", "transcribe");
-      form.set("language_code", "unknown");
+      form.set("language_code", language);
       form.set("timestamp_granularity", "word");
       if (names.length > 0) form.set("keyterms", JSON.stringify(names));
       return { method: "POST", body: form };
     },
     40_000,
   );
-  const { transcript, language_code, words } = parse("transcribe", Transcription, data);
-  return { transcript: transcript.trim(), language: language_code ?? null, words: words ?? [] };
+  const heard = parse("transcribe", Transcription, data);
+  return {
+    transcript: heard.transcript.trim(),
+    language: heard.language_code ?? null,
+    sure: heard.language_probability ?? 0.5,
+    words: heard.words ?? [],
+  };
 }
 
 const Completion = z.object({
@@ -101,7 +107,7 @@ export async function completeJson<T>(options: {
           { role: "user", content: options.user },
         ],
         temperature: 0.2,
-        reasoning_effort: "low",
+        reasoning_effort: "medium",
         // Reasoning counts towards this limit, so a small number can leave no room for the answer.
         max_tokens: 4096,
         response_format: {

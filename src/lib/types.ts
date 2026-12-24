@@ -6,6 +6,8 @@ export type Word = { text: string; start: number; end: number };
 export type TranscriptPart = {
   transcript: string;
   language: string | null;
+  /** How sure Saaras is of the language, from 0 to 1. */
+  sure: number;
   words: Word[];
   proof: string;
 };

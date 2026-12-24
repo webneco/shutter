@@ -43,3 +43,15 @@ export function languageName(code: string | null | undefined): string | null {
 export function defaultSpeaker(code: BriefLanguage): string {
   return BRIEF_LANGUAGES.find((l) => l.code === code)!.speaker;
 }
+
+/** The language most of the note is in, weighed by how much was said and how sure Saaras was. */
+export function mainLanguage(
+  parts: { transcript: string; language: string | null; sure: number }[],
+): string | null {
+  const weights = new Map<string, number>();
+  for (const { transcript, language, sure } of parts) {
+    if (!language) continue;
+    weights.set(language, (weights.get(language) ?? 0) + transcript.length * sure);
+  }
+  return [...weights].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+}

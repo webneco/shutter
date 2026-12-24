@@ -1,6 +1,6 @@
 import { cutClip, encodeWav, SAMPLE_RATE, splitAtPauses } from "./audio";
 import { audioContext, openNote, samplesToBuffer } from "./client-audio";
-import type { BriefLanguage } from "./languages";
+import { mainLanguage, type BriefLanguage } from "./languages";
 import type { ApiError, AskItem, ItemsResponse, SpokenLine, TranscriptPart } from "./types";
 
 export type Progress =
@@ -49,15 +49,28 @@ export async function makeBrief(
 
   let done = 0;
   onProgress({ step: "listening", done, total: ranges.length });
-  const parts = await inOrder(ranges, 3, async (range) => {
+  const listen = async (range: (typeof ranges)[number], spoken?: string) => {
     const form = new FormData();
     const wav = encodeWav(samples.subarray(range.start, range.end));
     form.set("file", new Blob([wav], { type: "audio/wav" }), "part.wav");
     form.set("name", options.name);
+    if (spoken) form.set("language", spoken);
     const response = await send("/api/transcribe", { body: form });
-    onProgress({ step: "listening", done: ++done, total: ranges.length });
     return (await response.json()) as TranscriptPart;
+  };
+  const firstPass = await inOrder(ranges, 3, async (range) => {
+    const part = await listen(range);
+    onProgress({ step: "listening", done: ++done, total: ranges.length });
+    return part;
   });
+
+  // A short piece can be mistaken for another language and come out in the wrong script. The note
+  // has one main language, so pieces that disagree are heard again in that one.
+  const spoken = mainLanguage(firstPass);
+  const pairs = firstPass.map((part, i) => ({ part, range: ranges[i]! }));
+  const parts = await inOrder(pairs, 3, async ({ part, range }) =>
+    spoken && part.transcript && part.language !== spoken ? listen(range, spoken) : part,
+  );
 
   onProgress({ step: "choosing" });
   const response = await send("/api/items", asJson({ ...options, parts }));
@@ -77,7 +90,7 @@ export async function makeBrief(
     ...result,
     name: options.name,
     parts,
-    noteLanguage: parts.find((p) => p.language)?.language ?? null,
+    noteLanguage: spoken,
     clips,
   };
 }

@@ -16,6 +16,7 @@ const Body = z.object({
       z.object({
         transcript: z.string().max(4000),
         language: z.string().max(20).nullable(),
+        sure: z.number(),
         words: z.array(z.object({ text: z.string(), start: z.number(), end: z.number() })).max(600),
         proof: z.string().max(100),
       }),

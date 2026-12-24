@@ -56,7 +56,7 @@ const routes = {
   "/speech-to-text": () => {
     const transcript = PARTS[heard++ % PARTS.length];
     const words = transcript.split(" ").map((text, i) => ({ text, start: 0.5 + i * 0.6, end: 1 + i * 0.6 }));
-    return { request_id: "mock", transcript, language_code: "mr-IN", words };
+    return { request_id: "mock", transcript, language_code: "mr-IN", language_probability: 0.9, words };
   },
   "/v2/chat/completions": () => ({
     choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: JSON.stringify({ items: ITEMS }) } }],
