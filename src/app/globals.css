@@ -1,0 +1,341 @@
+/* The look borrows from India's pale blue inland letter: one folded sheet, ruled lines, ink and a red stamp. */
+:root {
+  --sheet: #d5e6f0;
+  --desk: #a9cbe0;
+  --card: #f7fafc;
+  --rule: #8fb3ca;
+  --ink: #14284b;
+  --ink-soft: #3d5375;
+  --stamp: #a8261c;
+  --mark: #ffe08a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--desk);
+  color: var(--ink);
+  font-family: var(--font-body), "Noto Sans", system-ui, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+main {
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: 1.75rem 1rem 3rem;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-letter), "Noto Serif", Georgia, serif;
+  font-weight: 400;
+  line-height: 1.25;
+  margin: 0;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 2.25rem;
+}
+
+h1 span {
+  color: var(--stamp);
+  white-space: nowrap;
+}
+
+h2 {
+  font-size: 1.625rem;
+}
+
+p {
+  margin: 0;
+}
+
+.letterhead {
+  margin-bottom: 1.5rem;
+}
+
+.letterhead p {
+  margin-top: 0.375rem;
+  max-width: 28rem;
+}
+
+.sheet,
+.card {
+  background: var(--card);
+  border-radius: 4px;
+}
+
+.sheet {
+  display: grid;
+  gap: 1.375rem;
+  padding: 1.375rem 1.25rem;
+  border-top: 6px solid var(--stamp);
+}
+
+.field {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.field > span,
+legend {
+  font-weight: 600;
+  padding: 0;
+}
+
+legend {
+  margin-bottom: 0.375rem;
+}
+
+input:not([type="checkbox"]),
+select {
+  font: inherit;
+  color: inherit;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.375rem 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid var(--rule);
+  border-radius: 0;
+}
+
+.note-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.875rem;
+  padding: 0.5rem 1.125rem;
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  color: var(--ink);
+  background: transparent;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.button.quiet:hover {
+  background: var(--sheet);
+}
+
+.button.main {
+  color: #fff;
+  background: var(--ink);
+}
+
+.button.main:hover:not(:disabled) {
+  background: #22407a;
+  border-color: #22407a;
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  color: var(--ink-soft);
+  background: var(--sheet);
+  border-color: var(--rule);
+}
+
+.button.recording {
+  color: #fff;
+  background: var(--stamp);
+  border-color: var(--stamp);
+  font-variant-numeric: tabular-nums;
+}
+
+:is(button, input, select, summary):focus-visible,
+.button:focus-within {
+  outline: 3px solid var(--stamp);
+  outline-offset: 3px;
+}
+
+h2:focus {
+  outline: none;
+}
+
+.consent {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.75rem;
+  align-items: start;
+  cursor: pointer;
+}
+
+.consent input {
+  width: 1.375rem;
+  height: 1.375rem;
+  margin: 0.125rem 0 0;
+  accent-color: var(--ink);
+}
+
+.hint,
+figcaption,
+footer {
+  font-size: 0.9375rem;
+  color: var(--ink-soft);
+}
+
+.progress:not(:empty) {
+  margin-top: 1rem;
+  font-weight: 500;
+}
+
+.problem {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  color: #fff;
+  background: var(--stamp);
+  border-radius: 4px;
+}
+
+.result-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.875rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.result-head .button {
+  min-width: 11rem;
+}
+
+.cards {
+  list-style: none;
+  margin: 1.25rem 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.card {
+  padding: 1.25rem;
+}
+
+.card[data-stage] {
+  box-shadow: 0 0 0 3px var(--ink);
+}
+
+.said {
+  color: var(--ink-soft);
+}
+
+.ask {
+  margin-top: 0.25rem;
+  font-size: 1.4375rem;
+  line-height: 1.35;
+}
+
+.quote {
+  margin: 1rem 0 0;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--rule);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+  align-items: center;
+}
+
+.quote blockquote {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.quote blockquote::before {
+  content: "\201c";
+}
+
+.quote blockquote::after {
+  content: "\201d";
+}
+
+.hear {
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+  font: inherit;
+  font-weight: 600;
+  color: var(--stamp);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.card[data-stage="said"] .said,
+.card[data-stage="ask"] .ask,
+.card[data-stage="quote"] blockquote {
+  text-decoration: underline;
+  text-decoration-color: var(--stamp);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+.transcript {
+  margin: 1.25rem 0;
+}
+
+.transcript summary {
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.transcript p {
+  margin-top: 0.5rem;
+}
+
+mark {
+  color: inherit;
+  background: var(--mark);
+}
+
+footer {
+  margin-top: 2.5rem;
+  color: var(--ink);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px !important;
+  height: 1px;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (min-width: 40rem) {
+  main {
+    padding-top: 3.5rem;
+  }
+
+  .sheet {
+    padding: 1.875rem;
+  }
+}
