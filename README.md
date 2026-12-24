@@ -36,7 +36,7 @@ npm run dev
 To try the flow without a key, run `npm run mock:sarvam` in a second terminal, then set `SARVAM_BASE_URL=http://localhost:4010` and any value for `SARVAM_API_KEY`. The mock returns an invented family's note, whatever you upload.
 
 ```bash
-npm test           # quote checking, audio splitting, request proofs
+npm test           # quote checking, audio splitting, request proofs, daily limit
 npm run typecheck
 ```
 
@@ -48,6 +48,7 @@ npm run typecheck
 | `src/lib/audio.ts` | Cuts notes at pauses and lifts out the parent's words |
 | `src/lib/pipeline.ts` | Runs the steps in the browser and orders the brief |
 | `src/lib/server/sarvam.ts` | The three Sarvam calls |
+| `src/lib/server/budget.ts` | Caps what the public link can spend in a day |
 | `src/lib/server/proof.ts` | Stops the public link being used as a free Sarvam proxy |
 
 ## Licence

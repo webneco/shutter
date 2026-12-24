@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { failFrom, fail, missingKey, tooMany } from "@/lib/server/http";
+import { withinBudget } from "@/lib/server/budget";
+import { dayIsFull, fail, failFrom, missingKey, tooMany } from "@/lib/server/http";
 import { signTranscript } from "@/lib/server/proof";
 import { transcribe } from "@/lib/server/sarvam";
 import type { TranscriptPart } from "@/lib/types";
@@ -26,6 +27,7 @@ export async function POST(request: Request) {
   const name = String(form.get("name") ?? "").trim().slice(0, 40);
 
   try {
+    if (!(await withinBudget("transcribe"))) return dayIsFull();
     const { transcript, language, words } = await transcribe(file, name ? [name] : []);
     const body: TranscriptPart = { transcript, language, words, proof: signTranscript(transcript) };
     return NextResponse.json(body, { headers: { "Cache-Control": "no-store" } });

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { BRIEF_LANGUAGE_CODES } from "@/lib/languages";
-import { fail, failFrom, missingKey, tooMany } from "@/lib/server/http";
+import { withinBudget } from "@/lib/server/budget";
+import { dayIsFull, fail, failFrom, missingKey, tooMany } from "@/lib/server/http";
 import { findItems } from "@/lib/server/items";
 import { isOurTranscript } from "@/lib/server/proof";
 
@@ -37,6 +38,7 @@ export async function POST(request: Request) {
     return fail("No words were heard in this note. Try one with clearer speech.", 422);
 
   try {
+    if (!(await withinBudget("items"))) return dayIsFull();
     // The name goes into the model's instructions, so it is kept to letters and simple marks.
     const safeName = name.replace(/[^\p{L}\p{M}\p{N} .'-]/gu, "").trim() || "your parent";
     return NextResponse.json(await findItems(parts, safeName, language), {

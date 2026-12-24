@@ -25,8 +25,8 @@ const WINDOW_MS = 10 * 60 * 1000;
 const hits = new Map<string, number[]>();
 
 /**
- * A first brake on repeated use. It lives in one server instance's memory, so it slows a script
- * down but does not cap a day's spend.
+ * Slows down one visitor who sends a lot at once. It lives in one server instance's memory, so the
+ * day's spend is capped separately, in budget.ts.
  */
 export function tooMany(request: Request, route: string, limit: number): boolean {
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
@@ -38,6 +38,9 @@ export function tooMany(request: Request, route: string, limit: number): boolean
   if (hits.size > 5000) hits.clear();
   return recent.length > limit;
 }
+
+export const dayIsFull = () =>
+  fail("Haal Chaal has reached its limit for today. It opens again at midnight, India time.", 429);
 
 export function missingKey() {
   return process.env.SARVAM_API_KEY
