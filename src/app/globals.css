@@ -305,6 +305,18 @@ footer {
   cursor: pointer;
 }
 
+.transcript summary::after {
+  content: "+";
+  margin-left: 0.5rem;
+  color: var(--stamp);
+  font-size: 1.375rem;
+  line-height: 1;
+}
+
+.transcript[open] summary::after {
+  content: "\2212";
+}
+
 .transcript p {
   margin-top: 0.5rem;
 }

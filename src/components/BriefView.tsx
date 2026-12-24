@@ -15,8 +15,12 @@ export function BriefView({ brief, onAgain }: { brief: Brief; onAgain: () => voi
   const [now, setNow] = useState<Now>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
+  const heading = useRef<HTMLHeadingElement>(null);
+
   useEffect(() => {
     const p = player.current;
+    // The form disappears when the brief arrives, so screen readers are taken to the result.
+    heading.current?.focus();
     return () => p.stop();
   }, []);
 
@@ -64,7 +68,7 @@ export function BriefView({ brief, onAgain }: { brief: Brief; onAgain: () => voi
   if (brief.items.length === 0) {
     return (
       <section className="sheet" aria-labelledby="result">
-        <h2 id="result">Nothing to ask about in this note</h2>
+        <h2 id="result" ref={heading} tabIndex={-1}>Nothing to ask about in this note</h2>
         <p>
           The note came through, but it had no news or plans to follow up. That can be a good reason
           to ring {brief.name} anyway.
@@ -80,7 +84,7 @@ export function BriefView({ brief, onAgain }: { brief: Brief; onAgain: () => voi
   return (
     <section aria-labelledby="result">
       <div className="result-head">
-        <h2 id="result" tabIndex={-1}>
+        <h2 id="result" ref={heading} tabIndex={-1}>
           Ask {brief.name} about
         </h2>
         <button className="button main" onClick={state === "idle" ? playAll : stop}>
