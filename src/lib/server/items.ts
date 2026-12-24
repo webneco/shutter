@@ -30,13 +30,13 @@ Then choose items from it:
 - Prefer what ${name} would be glad to be asked about: something coming up, something they are waiting for, something they made or bought, news about someone.
 - Each item is a separate topic. Two sentences about the same visit are one item.
 - Skip greetings, advice and small talk.
-- Put the most important first. Give ${MAX_ITEMS} items when the note has ${MAX_ITEMS} separate topics. Give an empty list only when the note is nothing but greetings.
+- Put the most important first. Give ${MAX_ITEMS} items whenever the note has ${MAX_ITEMS} or more separate topics, small everyday ones included. Give an empty list only when the note is nothing but greetings.
 - Some words may have been misheard. When one topic is garbled, prefer a clear one.
 
 For each item:
 - quote: ${name}'s exact words, copied character for character from the transcript, in the transcript's own language and script. One unbroken stretch of 4 to 20 words that shows the point. Never translate it, fix it or join separate parts.
 - said: one short sentence in ${language} telling the listener what ${name} said. Keep the day, time, person or thing they named.
-- ask: one short, warm question in ${language} for the listener to ask ${name}. Ask for something the note doesn't already answer. You don't know when the call will be, so for something planned, word it to work both before and after, such as asking about the preparations or what the doctor says.
+- ask: one short, warm question in ${language} for the listener to ask ${name}. Ask for something the note doesn't already answer. Talk like family, not like an interviewer. You don't know when the call will be, so for something planned or awaited, ask whether it has happened yet, in the way of "Has the plumber come yet?" or "Did the results come?". For something already done, ask for the story, in the way of "How did the sweets turn out?" or "What did she say when she saw it?".
 - kind: event, health, person, errand or news.
 
 Use only what the transcript says. Do not guess at feelings, illness or reasons, and give no medical advice.
