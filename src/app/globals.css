@@ -137,6 +137,10 @@ select {
   cursor: pointer;
 }
 
+.note-actions .button {
+  padding-inline: 0.5rem;
+}
+
 .button.quiet:hover {
   background: var(--sheet);
 }
