@@ -207,6 +207,7 @@ export async function openingLine(base: Base): Promise<CustomerLine> {
         reason,
         name: "opening",
         schema: Openings,
+        limit: 2000,
         temperature: 0.7,
         system: `${persona(base)}
 
