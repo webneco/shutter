@@ -317,6 +317,10 @@ export async function writePost(state: TalkState, to = state.language): Promise<
   return { hook: tidy(title!), caption: [text!.trim(), tags.join(" ")].filter(Boolean).join("\n") };
 }
 
+/** Cloth that "bleeds" lost blood, not colour, in five languages out of nine. */
+const TWO_SENSES = /\bbleed(s|ing)?\b/i;
+const PLAIN = `Use the plainest words, with only one meaning. A colour comes out, it never "bleeds" or "runs".`;
+
 async function postIn(state: TalkState, language: Language): Promise<Post> {
   const said = [goods(state), ...state.turns.flatMap((t) => [`Customer: ${t.asked}`, `Shopkeeper: ${t.answered}`])].join("\n");
   const { name } = languageOf(language);
@@ -329,13 +333,14 @@ async function postIn(state: TalkState, language: Language): Promise<Post> {
         temperature: 0.4,
         system: `You write the text a small shop owner in India posts with a short video. The video is a customer's doubt and the owner's answer. Write in ${name}, in its own script, as the owner would.
 - "hook": what the customer doubts about these goods, as one complete question of 3 to 6 words ending in "?", for the big letters on the video. Name the goods in it, so it makes sense to someone who has not heard the talk.${language === "hi-IN" ? " Like: जूते बारिश झेल लेंगे?" : " Like, in English: Will these shoes survive the rain?"}
-- "caption": one or two short sentences with the answer, then three hashtags. Use only facts the shopkeeper said. No promise, price, number or superlative he did not say. No emoji.`,
+- "caption": one or two short sentences with the answer, then three hashtags. Use only facts the shopkeeper said. No promise, price, number or superlative he did not say. No emoji.${language === "en-IN" ? `\n- ${PLAIN}` : ""}`,
         user: `${said}\n\nWrite "hook" and "caption" in ${name}, in ${name} script.`,
       }),
     ({ hook, caption }) =>
       hook.length <= 48 &&
       hook.trim().endsWith("?") &&
       hook.trim().split(/\s+/).length >= 3 &&
+      !TWO_SENSES.test(`${hook} ${caption}`) &&
       caption.length <= 400 &&
       inOwnScript(hook, language) &&
       inOwnScript(caption.replace(/#\S+/g, ""), language) &&
@@ -412,7 +417,7 @@ Fill "subtitle1" to "subtitle${talk.length}", one for each numbered line of the 
 Rules for "english":
 - Say exactly what the ${name} line says, no more and no less. Keep a doubt a doubt and a joke a joke. Keep every number and promise as it is, a word as a word and a digit as a digit.
 - It is the speaker talking, never a report about them ("The customer asks...").
-- Short enough to read while the line is spoken.
+- Short enough to read while the line is spoken. ${PLAIN}
 - "उधर वाला" and the like is the shopkeeper over there, at another shop.
 - "भैया", "दादा" and the like are how one calls a shopkeeper, not family. Leave them out.
 - If a line does not show whether the shopkeeper is a man or a woman, do not add it.
@@ -429,6 +434,7 @@ Rules for "english":
         if (line.length > talk[i]!.line.length * 2 + 30) return "long";
         if (!inOwnScript(line, "en-IN")) return "script";
         if (REPORTED.test(line)) return "reported";
+        if (TWO_SENSES.test(line)) return "two senses";
         return newNumbers(line, talk[i]!.line).length > 0 ? "number" : [];
       });
       if (reasons.length === 0) return clean;
