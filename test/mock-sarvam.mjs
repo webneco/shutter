@@ -9,7 +9,7 @@ const REPLIES = {
   opening: { lines: [{ complaint: "turns black", line: "भैया, ये चांदी काली तो नहीं पड़ेगी ना?", mood: "doubt" }] },
   come_back: { lines: [{ heard: "मुफ़्त में पॉलिश", line: "मुफ़्त में पॉलिश? और दुकान बंद मिली तो किसे पकड़ूँगी?", mood: "annoyed" }] },
   give_in: { lines: [{ heard: "असली चांदी है", line: "चलो ठीक है, दिखाओ ज़रा।", mood: "satisfied" }] },
-  subtitles: Object.fromEntries(["Brother, this silver won't turn black, will it?", "No madam, it is real silver. If it turns black I will polish it for free.", "Polish for free? And if the shop is shut, who do I catch?", "No madam, it is real silver. If it turns black I will polish it for free.", "Fine, show me."].map((line, i) => [`subtitle${i + 1}`, { means: "", english: line }])),
+  subtitles: Object.fromEntries(["Brother, this silver won't turn black, will it?", "No madam, it is real silver. If it turns black I will polish it for free.", "Polish for free? And if the shop is shut, who do I catch?", "No madam, it is real silver. If it turns black I will polish it for free.", "Fine, show me."].map((line, i) => [`subtitle${i + 1}`, { means: "-", english: line }])),
   post: { hook: "चांदी काली पड़ेगी?", caption: "असली चांदी है। काली पड़े तो मुफ़्त में पॉलिश।\n#चांदी #पायल #दुकान" },
 };
 

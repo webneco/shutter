@@ -328,7 +328,9 @@ export async function writePost(state: TalkState): Promise<Post> {
   return post;
 }
 
-const Meant = z.object({ means: z.string(), english: z.string() });
+/** The model is held to these letters while it writes. Asked in words alone, it often answers in the language of the talk. */
+const LATIN = z.string().regex(/^[ -~]+$/);
+const Meant = z.object({ means: LATIN, english: LATIN });
 
 type Said = { by: Who | "owner"; line: string };
 
