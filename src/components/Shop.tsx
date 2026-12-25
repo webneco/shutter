@@ -17,6 +17,7 @@ const WHO: Who = "aunty";
 
 type Phase = "shut" | "coming" | "asking" | "turn" | "recording" | "thinking" | "film";
 
+const wide = () => window.matchMedia("(min-width: 860px)").matches;
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function readFonts(): Fonts {
@@ -84,6 +85,7 @@ export function Shop() {
     live.current = shop;
     mic.current = new Mic();
     shop.onFilmEnd = () => setPlaying(false);
+    if (wide()) shop.peek(WHO);
     const fit = new ResizeObserver(([entry]) => {
       const { width, height } = entry!.contentRect;
       if (width && height) shop.resize(width, height);
@@ -110,6 +112,7 @@ export function Shop() {
     visit.current++;
     mic.current?.release();
     live.current?.drop();
+    if (wide()) live.current?.peek(WHO);
     if (video) URL.revokeObjectURL(video.url);
     setVideo(null);
     setProgress(null);
@@ -149,6 +152,7 @@ export function Shop() {
     } catch (error) {
       if (mine !== visit.current) return;
       shop.drop();
+      if (wide()) shop.peek(WHO);
       setPhase("shut");
       explain(error);
     }

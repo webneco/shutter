@@ -70,12 +70,23 @@ export class LiveShop {
 
   raise() {
     this.shutterGoal = 0;
+    this.awayGoal = 1;
+  }
+
+  /** Shutter half up and a customer already bending to look in. For wide screens, where there's room. */
+  peek(who: Who) {
+    this.who = who;
+    this.away = 0;
+    this.awayGoal = 0;
+    this.rest = "listening";
+    this.shutterGoal = 0.68;
   }
 
   drop() {
     this.hush();
     this.film = null;
     this.line = null;
+    this.sign = "";
     this.shutterGoal = 1;
     this.awayGoal = 1;
   }
@@ -155,6 +166,9 @@ export class LiveShop {
 
     if (this.film) {
       const { film, at, began } = this.film;
+      // Rounding can leave the box a hair taller than 9 by 16.
+      const cover = Math.max(1, this.height / FRAME.height);
+      ctx.scale(cover, cover);
       drawFilm(ctx, film, began === null ? at : audioContext().currentTime - began, this.fonts);
       return;
     }
@@ -204,7 +218,7 @@ export class LiveShop {
       0.12,
     );
     drawCounter(ctx, this.height);
-    const under = drawSign(ctx, this.sign, this.fonts, 130);
+    const under = this.sign ? drawSign(ctx, this.sign, this.fonts, 130) : 130;
     if (this.line && this.away < 0.5) {
       const shown = captions(this.line.words);
       const caption = shown.find((c) => within >= c.start && within < c.end);

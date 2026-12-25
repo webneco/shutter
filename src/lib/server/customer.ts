@@ -230,12 +230,14 @@ export async function writePost(state: TalkState): Promise<Post> {
         schema: PostShape,
         temperature: 0.4,
         system: `You write the text a small shop owner in India posts with a short video. The video is a customer's doubt and the owner's answer. Write in ${name}, in its own script, as the owner would.
-- "hook": what the customer doubts about these goods, as a question of 2 to 5 words, for the big letters on the video. It must make sense to someone who has not heard the talk.
+- "hook": what the customer doubts about these goods, as one complete question of 3 to 6 words ending in "?", for the big letters on the video. Name the goods in it, so it makes sense to someone who has not heard the talk. Like: जूते बारिश झेल लेंगे?
 - "caption": one or two short sentences with the answer, then three hashtags. Use only facts the shopkeeper said. No promise, price, number or superlative he did not say. No emoji.`,
         user: said,
       }),
     ({ hook, caption }) =>
       hook.length <= 48 &&
+      hook.trim().endsWith("?") &&
+      hook.trim().split(/\s+/).length >= 3 &&
       caption.length <= 400 &&
       inOwnScript(hook, state.language) &&
       newNumbers(`${hook} ${caption}`, said).length === 0
