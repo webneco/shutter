@@ -129,11 +129,9 @@ export async function think<T>(options: {
 const Translation = z.object({ translated_text: z.string() });
 
 /**
- * One spoken line in another language, for the second row of captions.
- * Mayura keeps the everyday tone but pairs each language with English only. Sarvam Translate does the rest.
+ * Mayura: one spoken line to or from English, in the everyday tone of a shop counter.
  */
 export async function translate(line: string, from: Language, to: Language, by?: Who): Promise<string> {
-  const mayura = from === "en-IN" || to === "en-IN";
   const data = await call(
     "translate",
     "/translate",
@@ -142,7 +140,8 @@ export async function translate(line: string, from: Language, to: Language, by?:
         input: line,
         source_language_code: from,
         target_language_code: to,
-        ...(mayura ? { model: "mayura:v1", mode: "modern-colloquial" } : { model: "sarvam-translate:v1", mode: "formal" }),
+        model: "mayura:v1",
+        mode: "modern-colloquial",
         ...(by && { speaker_gender: by === "aunty" ? "Female" : "Male" }),
       }),
     10_000,
