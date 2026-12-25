@@ -87,7 +87,7 @@ describe("the second language", () => {
       const body = JSON.parse(String(init.body));
       if (url.endsWith("/translate")) {
         sent.push(body);
-        return Response.json({ translated_text: "Draft" });
+        return Response.json({ translated_text: body.target_language_code === "en-IN" ? "Draft" : "சரி" });
       }
       return Response.json({ choices: [{ message: { content: JSON.stringify({ lines: (checked.shift() ?? good).map((line) => ({ means: "", line })) }) } }] });
     });
@@ -100,13 +100,10 @@ describe("the second language", () => {
     checked = [good.slice(1), good.with(3, "Sure, for 5 years."), good.with(0, "असली है?")];
     expect(await subtitles(talk, "en-IN")).toEqual(good);
   });
-  it("uses the everyday tone with English, and the wider model between Indian languages", async () => {
-    await subtitles(talk, "en-IN");
-    expect(sent.every((b) => b.model === "mayura:v1" && b.mode === "modern-colloquial")).toBe(true);
-    sent.length = 0;
-    checked = Array(8).fill(Array(5).fill("சரி"));
-    await subtitles(talk, "ta-IN");
-    expect(sent.every((b) => b.model === "sarvam-translate:v1")).toBe(true);
+  it("goes through checked English to another Indian language", async () => {
+    expect(await subtitles(talk, "ta-IN")).toEqual(Array(5).fill("சரி"));
+    expect(sent.slice(5).map((b) => b.input)).toEqual(good);
+    expect(sent.every((b) => [b.source_language_code, b.target_language_code].includes("en-IN"))).toBe(true);
   });
   it("says nothing about the owner's gender", async () => {
     await subtitles(talk, "en-IN");
