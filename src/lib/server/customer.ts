@@ -25,6 +25,7 @@ const Openings = z.object({
 const Replies = z.object({
   lines: z.array(z.object({ heard: z.string(), line: z.string(), mood: z.enum(MOODS) })),
 });
+const Look = z.object({ faults: z.array(z.string()), best: z.number().int() });
 const PostShape = z.object({ hook: z.string(), caption: z.string() });
 
 type Base = Pick<TalkState, "sells" | "language" | "who">;
@@ -125,17 +126,51 @@ export function insist<T, R>(ask: (reason: boolean) => Promise<T>, pick: (value:
   });
 }
 
-function firstGood(drafts: Draft[], ok: (draft: Draft) => string | null): Draft | null {
+function usable(drafts: Draft[], ok: (draft: Draft) => string | null): Draft[] | null {
   const reasons: string[] = [];
-  for (const draft of drafts) {
-    const clean = { ...draft, line: tidy(draft.line) };
-    const reason = ok(clean);
-    if (!reason) return clean;
-    reasons.push(reason);
-  }
+  const good = drafts
+    .map((draft) => ({ ...draft, line: tidy(draft.line) }))
+    .filter((draft) => {
+      const reason = ok(draft);
+      if (reason) reasons.push(reason);
+      return !reason;
+    });
+  if (good.length > 0) return good;
   // Only the kind of flaw is logged, never the words.
   console.warn("drafts refused", reasons.join(",") || "none");
   return null;
+}
+
+/** The owner is waiting, so a slow second look is skipped. */
+const LOOK_MS = 3000;
+
+/**
+ * Rules can't tell a line that makes no sense from a good one, so the drafts get a second look
+ * and the one that sounds most like a real customer is spoken.
+ */
+async function best(base: Base, drafts: Draft[], talk: string): Promise<Draft> {
+  if (drafts.length === 1) return drafts[0]!;
+  const { name } = languageOf(base.language);
+  const look = think({
+    name: "second_look",
+    schema: Look,
+    temperature: 0,
+    system: `You have listened to people haggle at shop counters in India all your life, and ${name} is your mother tongue. Below is a talk at a counter and ${drafts.length} drafts of what the customer, ${base.who === "aunty" ? "a woman" : "a man"}, says next. One of them will be spoken aloud in a video.
+
+For each draft, in order, write in "faults" what is wrong with it in a few English words, or "none". It is wrong when:
+- it makes no sense, or worries about something that is good ("I fear the stitching is strong")
+- it runs two unrelated thoughts together, or a sentence is left hanging
+- it is not how people speak: translated from English, stiff, or with wrong grammar or the wrong gender on her own verbs
+- it states a defect in these goods as a fact
+- it misreads what the shopkeeper just said, or asks what he has already answered
+Then give "best": the number of the draft with no fault that people would enjoy most, short and sharp. If all have faults, the one that does the least harm.`,
+    user: `${talk}\n\nDrafts:\n${drafts.map(({ line }, i) => `${i + 1}. ${line}`).join("\n")}`,
+  }).then(
+    ({ best }) => drafts[best - 1],
+    () => undefined,
+  );
+  const late = new Promise<undefined>((r) => setTimeout(r, LOOK_MS, undefined));
+  return (await Promise.race([look, late])) ?? drafts[0]!;
 }
 
 async function voiced(base: Base, draft: Draft): Promise<CustomerLine> {
@@ -167,7 +202,7 @@ const ANGLES = [
 /** The first question: the doubt that customers of these goods really raise. */
 export async function openingLine(base: Base): Promise<CustomerLine> {
   const angle = ANGLES[Math.floor(Math.random() * ANGLES.length)]!;
-  const draft = await insist(
+  const drafts = await insist(
     (reason) =>
       think({
         reason,
@@ -178,13 +213,14 @@ export async function openingLine(base: Base): Promise<CustomerLine> {
 
 Today your doubt is about ${angle}.
 First list three "worries" of that kind that people really have with these very goods, each about one concrete thing you could see, touch, taste or go through.
-Then write three "lines", one per worry, best first. Each opens the talk with that worry and ends in a question he can answer with facts. Not about the price.
+Then write five "lines", at least one per worry. Each opens the talk with that worry and ends in a question he can answer with facts. Not about the price.
 
 ${flavour(base.language, FLAVOUR.opening)}`,
         user: goods(base.sells),
       }),
-    ({ lines }) => firstGood(lines.map((l) => ({ ...l, heard: "" })), ({ line }) => flaw(line, base, base.sells)),
+    ({ lines }) => usable(lines.map((l) => ({ ...l, heard: "" })), ({ line }) => flaw(line, base, base.sells)),
   );
+  const draft = await best(base, drafts, goods(base.sells));
   return voiced(base, { ...draft, mood: doubtful(draft.mood) });
 }
 
@@ -205,7 +241,7 @@ function reacts(state: TalkState, answer: string, said: string) {
 /** The come-back. */
 export async function doubtAgain(state: TalkState, answer: string): Promise<CustomerLine> {
   const said = conversation(state, answer);
-  const draft = await insist(
+  const drafts = await insist(
     (reason) =>
       think({
         reason,
@@ -214,22 +250,23 @@ export async function doubtAgain(state: TalkState, answer: string): Promise<Cust
         temperature: 0.9,
         system: `${persona(state)}
 
-The shopkeeper has just answered. You are not convinced. Write three different come-backs in "lines", best first. For each:
+The shopkeeper has just answered. You are not convinced. Write five different come-backs in "lines". For each:
 - "heard": 1 to 5 words copied exactly from his last answer, the bit that is easiest to doubt.
 - "line": your come-back to that bit. Say the bit back in your own voice if it helps, then poke at it with a small what-if from real life, and end in a question. Never repeat your earlier question. When he says "I", you say "you".
 
 ${flavour(state.language, FLAVOUR.again)}`,
         user: said,
       }),
-    ({ lines }) => firstGood(lines, reacts(state, answer, said)),
+    ({ lines }) => usable(lines, reacts(state, answer, said)),
   );
+  const draft = await best(state, drafts, said);
   return voiced(state, { ...draft, mood: doubtful(draft.mood) });
 }
 
 /** The last line: she gives in and wants the goods, without praising what she hasn't tried. */
 export async function giveIn(state: TalkState, answer: string): Promise<CustomerLine> {
   const said = conversation(state, answer);
-  const draft = await insist(
+  const drafts = await insist(
     (reason) =>
       think({
         reason,
@@ -238,7 +275,7 @@ export async function giveIn(state: TalkState, answer: string): Promise<Customer
         temperature: 0.9,
         system: `${persona(state)}
 
-The shopkeeper has answered your last doubt. You give in, a little grudgingly, and tell him to show, pack or start. Write three versions in "lines", best first. For each:
+The shopkeeper has answered your last doubt. You give in, a little grudgingly, and tell him to show, pack or start. Write five versions in "lines". For each:
 - "heard": 1 to 5 words copied exactly from his last answer, the bit that won you over.
 - "line": 4 to 10 words. No new doubt, no question. Do not praise the goods or the shop, because you have not tried them yet.
 - "mood": "satisfied".
@@ -246,8 +283,9 @@ The shopkeeper has answered your last doubt. You give in, a little grudgingly, a
 ${flavour(state.language, FLAVOUR.givein)}`,
         user: said,
       }),
-    ({ lines }) => firstGood(lines, reacts(state, answer, said)),
+    ({ lines }) => usable(lines, reacts(state, answer, said)),
   );
+  const draft = await best(state, drafts, said);
   return voiced(state, { ...draft, mood: "satisfied" });
 }
 
