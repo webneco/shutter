@@ -278,12 +278,55 @@ export async function writePost(state: TalkState): Promise<Post> {
   return post;
 }
 
-/** The whole talk in another language, line by line in the order it was spoken. */
-export function subtitles(state: TalkState, to: Language): Promise<string[]> {
-  const lines = state.turns.flatMap((t) => [
-    translate(t.asked, state.language, to, state.who),
+const Translated = z.object({ lines: z.array(z.string()) });
+
+/**
+ * The whole talk in another language, line by line in the order it was spoken.
+ * A translator that sees one short line alone can take street speech the wrong way, so Sarvam 105B,
+ * which sees the whole talk, corrects its lines before they reach a video.
+ */
+export async function subtitles(state: TalkState, to: Language): Promise<string[]> {
+  const talk = [
+    ...state.turns.flatMap((t) => [
+      { by: "Customer", line: t.asked },
+      { by: "Shopkeeper", line: t.answered },
+    ]),
+    { by: "Customer", line: state.asked },
+  ];
+  const drafts = await Promise.all(
     // Nobody asked the owner whether they are a man or a woman, so nothing is claimed.
-    translate(t.answered, state.language, to),
-  ]);
-  return Promise.all([...lines, translate(state.asked, state.language, to, state.who)]);
+    talk.map(({ by, line }) => translate(line, state.language, to, by === "Customer" ? state.who : undefined)),
+  );
+  const from = languageOf(state.language).name;
+  const { name } = languageOf(to);
+  return insist(
+    (reason) =>
+      think({
+        reason,
+        name: "subtitles",
+        schema: Translated,
+        temperature: 0.2,
+        system: `You check ${name} subtitles for a short video of a customer and a shopkeeper talking in ${from} at a shop counter in India. A translator saw each line alone, without the talk, so some drafts have the wrong meaning, the wrong person or a clumsy word.
+Give "lines": the ${talk.length} final ${name} subtitles, one per line of the talk, in the same order.
+- Say exactly what the ${from} line says, no more and no less. Keep a doubt a doubt and a joke a joke. Keep every number and promise as it is.
+- Plain, everyday ${name}${to === "en-IN" ? "" : " in its own script"}, short enough to read while the line is spoken.
+- Keep a draft that is already right. Where the ${from} itself was misheard, go by what the talk makes clear.
+- If a line does not show whether the shopkeeper is a man or a woman, do not add it.
+- No notes, brackets, quotation marks or emoji.`,
+        user: `${goods(state.sells)}\n${talk.map(({ by, line }, i) => `${i + 1}. ${by}: ${line}\n   Draft: ${drafts[i]}`).join("\n")}`,
+      }),
+    ({ lines }) => {
+      const clean = lines.map(tidy);
+      const good =
+        clean.length === talk.length &&
+        clean.every(
+          (line, i) =>
+            line.length > 0 &&
+            line.length <= talk[i]!.line.length * 2 + 30 &&
+            inOwnScript(line, to) &&
+            newNumbers(line, `${talk[i]!.line} ${drafts[i]}`).length === 0,
+        );
+      return good ? clean : null;
+    },
+  );
 }

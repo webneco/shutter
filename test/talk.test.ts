@@ -77,23 +77,34 @@ describe("the second language", () => {
     sells: "पायल", language: "hi-IN", who: "aunty", asked: "दिखाओ।", at: 0,
     turns: [{ asked: "असली है?", answered: "हाँ, असली है।" }, { asked: "पक्का?", answered: "पक्का।" }],
   };
+  const good = ["Is it real?", "Yes, it is real.", "Sure?", "Sure.", "Show me."];
   const sent: Record<string, string>[] = [];
+  let checked: string[][] = [];
   beforeEach(() => {
     sent.length = 0;
-    vi.stubGlobal("fetch", async (_: string, init: RequestInit) => {
+    checked = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
       const body = JSON.parse(String(init.body));
-      sent.push(body);
-      return Response.json({ translated_text: `<${body.input}>` });
+      if (url.endsWith("/translate")) {
+        sent.push(body);
+        return Response.json({ translated_text: "Draft" });
+      }
+      return Response.json({ choices: [{ message: { content: JSON.stringify({ lines: checked.shift() ?? good }) } }] });
     });
   });
 
-  it("keeps the lines in the order they were spoken", async () => {
-    expect(await subtitles(talk, "en-IN")).toEqual(["<असली है?>", "<हाँ, असली है।>", "<पक्का?>", "<पक्का।>", "<दिखाओ।>"]);
+  it("gives one checked line for every line spoken", async () => {
+    expect(await subtitles(talk, "en-IN")).toEqual(good);
+  });
+  it("refuses a missing line, a made-up number or the wrong script", async () => {
+    checked = [good.slice(1), good.with(3, "Sure, for 5 years."), good.with(0, "असली है?")];
+    expect(await subtitles(talk, "en-IN")).toEqual(good);
   });
   it("uses the everyday tone with English, and the wider model between Indian languages", async () => {
     await subtitles(talk, "en-IN");
     expect(sent.every((b) => b.model === "mayura:v1" && b.mode === "modern-colloquial")).toBe(true);
     sent.length = 0;
+    checked = Array(8).fill(Array(5).fill("சரி"));
     await subtitles(talk, "ta-IN");
     expect(sent.every((b) => b.model === "sarvam-translate:v1")).toBe(true);
   });

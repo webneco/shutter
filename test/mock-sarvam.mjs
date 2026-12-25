@@ -9,6 +9,7 @@ const REPLIES = {
   opening: { worries: ["काली पड़ना"], lines: [{ line: "भैया, ये चांदी काली तो नहीं पड़ेगी ना?", mood: "doubt" }] },
   come_back: { lines: [{ heard: "मुफ़्त में पॉलिश", line: "मुफ़्त में पॉलिश? और दुकान बंद मिली तो किसे पकड़ूँगी?", mood: "annoyed" }] },
   give_in: { lines: [{ heard: "असली चांदी है", line: "चलो ठीक है, दिखाओ ज़रा।", mood: "satisfied" }] },
+  subtitles: { lines: ["Brother, this silver won't turn black, will it?", "No madam, it is real silver. If it turns black I will polish it for free.", "Polish for free? And if the shop is shut, who do I catch?", "No madam, it is real silver. If it turns black I will polish it for free.", "Fine, show me."] },
   post: { hook: "चांदी काली पड़ेगी?", caption: "असली चांदी है। काली पड़े तो मुफ़्त में पॉलिश।\n#चांदी #पायल #दुकान" },
 };
 
@@ -43,10 +44,7 @@ const routes = {
   "/v2/chat/completions": (body) => ({
     choices: [{ message: { content: JSON.stringify(REPLIES[JSON.parse(body).response_format.json_schema.name]) } }],
   }),
-  "/translate": (body) => {
-    const { input, target_language_code } = JSON.parse(body);
-    return { translated_text: `(${target_language_code}) This stands in for ${input.split(" ").length} words of a real translation.`, source_language_code: "hi-IN" };
-  },
+  "/translate": (body) => ({ translated_text: `Draft of: ${JSON.parse(body).input}`, source_language_code: "hi-IN" }),
   "/text-to-speech": () => ({ audios: [wav(2.6, 230).toString("base64")] }),
 };
 
