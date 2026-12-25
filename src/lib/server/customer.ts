@@ -280,7 +280,7 @@ export async function writePost(state: TalkState): Promise<Post> {
   return post;
 }
 
-const Translated = z.object({ lines: z.array(z.object({ means: z.string(), line: z.string() })) });
+const Meant = z.object({ means: z.string(), line: z.string() });
 
 type Said = { by: Who | "owner"; line: string };
 
@@ -312,11 +312,12 @@ function inEnglish(state: TalkState, talk: Said[]): Promise<string[]> {
       think({
         reason,
         name: "subtitles",
-        schema: Translated,
+        // One named slot per line, because a list comes back a line short when two lines sound alike.
+        schema: z.object(Object.fromEntries(talk.map((_, i) => [`line${i + 1}`, Meant]))),
         temperature: 0.3,
         limit: 3000,
         system: `You write English subtitles for a short video of a customer and a shopkeeper talking in ${name} at a shop counter in India. The talk was written down by a machine, so a word may be misspelt or misheard: go by what the whole talk makes clear.
-Give "lines", one per line of the talk, ${talk.length} in all, in the same order. For each:
+Fill "line1" to "line${talk.length}", one for each numbered line of the talk, even when two lines say the same. For each:
 - "means": what the speaker means here, read with the lines before it, in a few plain words.
 - "line": the English subtitle that says it, the way people talk at a counter.
 
@@ -332,18 +333,16 @@ Rules for "line":
           ...talk.map(({ by, line }, i) => `${i + 1}. ${by === "owner" ? "Shopkeeper" : "Customer"}: ${line}`),
         ].join("\n"),
       }),
-    ({ lines }) => {
-      const clean = lines.map((l) => tidy(l.line));
-      const good =
-        clean.length === talk.length &&
-        clean.every(
-          (line, i) =>
-            line.length > 0 &&
-            line.length <= talk[i]!.line.length * 2 + 30 &&
-            inOwnScript(line, "en-IN") &&
-            newNumbers(line, talk[i]!.line).length === 0,
-        );
-      return good ? clean : null;
+    (slots) => {
+      const clean = talk.map((_, i) => tidy(slots[`line${i + 1}`]!.line));
+      const reasons = clean.flatMap((line, i) => {
+        if (line.length > talk[i]!.line.length * 2 + 30) return "long";
+        if (!inOwnScript(line, "en-IN")) return "script";
+        return newNumbers(line, talk[i]!.line).length > 0 ? "number" : [];
+      });
+      if (reasons.length === 0) return clean;
+      console.warn("subtitles refused", reasons.join(","));
+      return null;
     },
   );
 }

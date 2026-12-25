@@ -139,7 +139,7 @@ export async function translate(line: string, to: Language, by?: Who): Promise<s
         source_language_code: "en-IN",
         target_language_code: to,
         model: "mayura:v1",
-        mode: "modern-colloquial",
+        mode: "classic-colloquial",
         output_script: "fully-native",
         ...(by && { speaker_gender: by === "aunty" ? "Female" : "Male" }),
       }),
