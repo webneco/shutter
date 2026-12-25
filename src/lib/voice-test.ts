@@ -1,27 +1,17 @@
-/** Four voices and three moods, so a person can choose by ear who plays the doubtful customer. */
+/** The chosen customer, reading and acting the same lines, so a person can compare the two by ear. */
+export const TEST_SPEAKER = "ishita_enhi_customer_expressive";
+
 export const TEST_VOICES = [
-  { id: "1", speaker: "ratan_hi_customer_expressive", label: "आवाज़ 1", who: "आदमी" },
-  { id: "2", speaker: "ishita_enhi_customer_expressive", label: "आवाज़ 2", who: "औरत" },
-  { id: "3", speaker: "roopa_hi_companion", label: "आवाज़ 3", who: "औरत" },
-  { id: "4", speaker: "aditya_hi_conversational", label: "आवाज़ 4", who: "आदमी" },
+  { id: "aaj", label: "अभी वाली आवाज़", who: "जो ऐप में है", acts: false },
+  { id: "nayi", label: "नई आवाज़", who: "Sarvam की सबसे नई", acts: true },
 ] as const;
 
 export const TEST_LINES = [
-  {
-    id: "shak",
-    mood: "शक",
-    text: "भैया, एक बात बताओ… ये चांदी काली तो नहीं पड़ेगी? पिछली बार भी यही बोला था!",
-  },
-  {
-    id: "behes",
-    mood: "बहस",
-    text: "अच्छा? अरे, मेरी बहन की पायल तो दो महीने में ही काली हो गई थी। फिर?",
-  },
-  {
-    id: "jaldi",
-    mood: "जल्दी",
-    text: "भैया, जल्दी बताओ ना! बस निकल जाएगी मेरी। असली है या नहीं?",
-  },
+  { id: "shak", mood: "doubt", label: "शक", text: "भैया, एक बात बताओ… ये चांदी काली तो नहीं पड़ेगी? पिछली बार भी यही बोला था!" },
+  { id: "behes", mood: "annoyed", label: "बहस", text: "अच्छा? अरे, मेरी बहन की पायल तो दो महीने में ही काली हो गई थी। फिर?" },
+  { id: "jaldi", mood: "hurry", label: "जल्दी", text: "भैया, जल्दी बताओ ना! बस निकल जाएगी मेरी। असली है या नहीं?" },
+  { id: "hairani", mood: "surprised", label: "हैरानी", text: "मुफ़्त में चमका दोगे? और दुकान बंद मिली तो किसे पकड़ूँगी?" },
+  { id: "maangayi", mood: "satisfied", label: "मान गई", text: "अच्छा बाबा, मान गई। निकालो एक जोड़ी।" },
 ] as const;
 
 /** Two made-up shopkeeper answers, for checking a whole talk without a microphone. */

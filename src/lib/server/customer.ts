@@ -2,6 +2,7 @@ import { z } from "zod";
 import { newNumbers, wasSaid } from "@/lib/grounding";
 import { inOwnScript, languageOf, voiceFor } from "@/lib/languages";
 import { MOODS, type CustomerLine, type Mood, type Post } from "@/lib/types";
+import { act } from "./acting";
 import { SarvamError, speak, think } from "./sarvam";
 import type { TalkState } from "./state";
 
@@ -9,7 +10,7 @@ import type { TalkState } from "./state";
 export const ANSWERS = 2;
 const MAX_LINE = 130;
 
-const PACE: Record<Mood, number> = {
+export const PACE: Record<Mood, number> = {
   doubt: 1,
   annoyed: 1.08,
   hurry: 1.2,
@@ -116,6 +117,7 @@ function firstGood(drafts: Draft[], ok: (draft: Draft) => string | null): Draft 
 async function voiced(base: Base, draft: Draft): Promise<CustomerLine> {
   const audio = await speak({
     text: draft.line,
+    acted: act(draft.line, draft.mood),
     language: base.language,
     speaker: voiceFor(base.language, base.who),
     pace: PACE[draft.mood],

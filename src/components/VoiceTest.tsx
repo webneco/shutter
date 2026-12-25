@@ -35,8 +35,8 @@ export function VoiceTest() {
 
   return (
     <main className={styles.page}>
-      <h1>ग्राहक किसकी आवाज़ में बोले?</h1>
-      <p className={styles.lede}>अंदाज़ चुनें, फिर चारों आवाज़ें सुनें।</p>
+      <h1>ग्राहक की कौन सी आवाज़ बेहतर है?</h1>
+      <p className={styles.lede}>अंदाज़ चुनें, फिर दोनों आवाज़ें सुनें।</p>
 
       <div className={styles.moods} role="group" aria-label="अंदाज़">
         {TEST_LINES.map((l) => (
@@ -48,7 +48,7 @@ export function VoiceTest() {
               setLineId(l.id);
             }}
           >
-            {l.mood}
+            {l.label}
           </button>
         ))}
       </div>

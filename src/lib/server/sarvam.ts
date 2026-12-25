@@ -122,28 +122,41 @@ export async function think<T>(options: {
 
 const Speech = z.object({ audios: z.array(z.string()).min(1) });
 
-/** Bulbul: one line in the customer's voice, as base64 MP3. */
-export async function speak(options: {
-  text: string;
-  language: string;
-  speaker: string;
-  pace?: number;
-}): Promise<string> {
+type Speaking = { text: string; language: string; speaker: string; pace?: number };
+
+async function say(model: string, { text, language, speaker, pace = 1.05 }: Speaking, timeoutMs: number): Promise<string> {
   const data = await call(
     "speak",
     "/text-to-speech",
     () =>
       postJson({
-        text: options.text,
-        language_code: options.language,
-        model: "bulbul:v4-flash",
-        speaker: options.speaker,
-        pace: options.pace ?? 1.05,
+        text,
+        language_code: language,
+        model,
+        speaker,
+        pace,
         temperature: 0.9,
         speech_sample_rate: 48_000,
         output_audio_codec: "mp3",
       }),
-    30_000,
+    timeoutMs,
   );
   return parse("speak", Speech, data).audios[0]!;
+}
+
+/**
+ * Bulbul: one line in the customer's voice, as base64 MP3.
+ * With ACTING_VOICE_MODEL set, that model performs `acted`, the line with its stage direction.
+ * If it is slow, busy or doesn't have this voice, the plain line is read by the everyday model.
+ */
+export async function speak({ acted, ...line }: Speaking & { acted?: string }): Promise<string> {
+  const actor = process.env.ACTING_VOICE_MODEL;
+  if (actor && acted) {
+    try {
+      return await say(actor, { ...line, text: acted }, 15_000);
+    } catch (error) {
+      console.warn("acting voice skipped", error instanceof SarvamError ? error.status : "error");
+    }
+  }
+  return say("bulbul:v4-flash", line, 30_000);
 }

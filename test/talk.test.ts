@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MOODS } from "../src/lib/types";
 import { newNumbers, wasSaid } from "../src/lib/grounding";
 import { captions, guessWords, layOut, loudness, momentAt, RATE, type Spoken } from "../src/lib/scene/timeline";
 import { level, trim } from "../src/lib/sound";
+import { act } from "../src/lib/server/acting";
 import { open, seal, type TalkState } from "../src/lib/server/state";
 
 const answer = "नहीं मैडम, काली पड़े तो मुफ़्त में पॉलिश कर दूँगा।";
@@ -19,6 +21,17 @@ describe("the customer reacts to what was said", () => {
   it("spots a price nobody mentioned", () => {
     expect(newNumbers("500 रुपये में?", answer)).toEqual(["500"]);
     expect(newNumbers("500 रुपये में?", "ये 500 का है")).toEqual([]);
+  });
+});
+
+describe("the customer's acting", () => {
+  it("adds only directions the voice knows and leaves her words alone", () => {
+    const line = "एक साल की गारंटी? और उसके बाद?";
+    for (const mood of MOODS) {
+      const acted = act(line, mood);
+      expect(acted.endsWith(line)).toBe(true);
+      expect(acted.slice(0, -line.length).trim()).toMatch(/^(<(confused|angry|shout)>|\[(LAUGH|SIGH)\])$/);
+    }
   });
 });
 
