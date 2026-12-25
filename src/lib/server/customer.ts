@@ -19,13 +19,12 @@ const PACE: Record<Mood, number> = {
 };
 
 const Openings = z.object({
-  worries: z.array(z.string()),
-  lines: z.array(z.object({ line: z.string(), mood: z.enum(MOODS) })),
+  lines: z.array(z.object({ complaint: z.string(), line: z.string(), mood: z.enum(MOODS) })),
 });
 const Replies = z.object({
   lines: z.array(z.object({ heard: z.string(), line: z.string(), mood: z.enum(MOODS) })),
 });
-const Look = z.object({ faults: z.array(z.string()), best: z.number().int() });
+const Look = z.object({ drafts: z.array(z.object({ says: z.string(), fault: z.string() })), best: z.number().int() });
 const PostShape = z.object({ hook: z.string(), caption: z.string() });
 
 type Base = Pick<TalkState, "sells" | "language" | "who">;
@@ -146,9 +145,10 @@ const LOOK_MS = 3000;
 
 /**
  * Rules can't tell a line that makes no sense from a good one, so the drafts get a second look
- * and the one that sounds most like a real customer is spoken.
+ * and the one that sounds most like a real customer is spoken. With `vary`, any draft without a
+ * fault will do, so two talks about the same goods differ.
  */
-async function best(base: Base, drafts: Draft[], talk: string): Promise<Draft> {
+async function best(base: Base, drafts: Draft[], talk: string, vary = false): Promise<Draft> {
   if (drafts.length === 1) return drafts[0]!;
   const { name } = languageOf(base.language);
   const look = think({
@@ -157,16 +157,24 @@ async function best(base: Base, drafts: Draft[], talk: string): Promise<Draft> {
     temperature: 0,
     system: `You have listened to people haggle at shop counters in India all your life, and ${name} is your mother tongue. Below is a talk at a counter and ${drafts.length} drafts of what the customer, ${base.who === "aunty" ? "a woman" : "a man"}, says next. One of them will be spoken aloud in a video.
 
-For each draft, in order, write in "faults" what is wrong with it in a few English words, or "none". It is wrong when:
-- it makes no sense, or worries about something that is good ("I fear the stitching is strong")
+Look at each draft in order, in "drafts":
+- "says": what it literally says, in English, word for word, mistakes included.
+- "fault": what is wrong with it, in a few English words, or "none".
+A draft is wrong when:
+- it makes no sense, or fears something that is good ("I am afraid the stitching is strong")
+- that trouble does not happen with these goods, like rust on silver or bitter sweets
 - it runs two unrelated thoughts together, or a sentence is left hanging
-- it is not how people speak: translated from English, stiff, or with wrong grammar or the wrong gender on her own verbs
-- it states a defect in these goods as a fact
+- people don't talk like that: translated from English, stiff, wrong grammar, or the wrong gender on the customer's own verbs
+- it says that these goods have a defect, or that the customer bought here before
 - it misreads what the shopkeeper just said, or asks what he has already answered
 Then give "best": the number of the draft with no fault that people would enjoy most, short and sharp. If all have faults, the one that does the least harm.`,
     user: `${talk}\n\nDrafts:\n${drafts.map(({ line }, i) => `${i + 1}. ${line}`).join("\n")}`,
   }).then(
-    ({ best }) => drafts[best - 1],
+    (seen) => {
+      const clean = drafts.filter((_, i) => seen.drafts[i]?.fault.trim().toLowerCase().replace(/\W/g, "") === "none");
+      console.info("second look", `${clean.length} of ${drafts.length} clean`);
+      return vary && clean.length > 0 ? clean[Math.floor(Math.random() * clean.length)] : drafts[seen.best - 1];
+    },
     () => undefined,
   );
   const late = new Promise<undefined>((r) => setTimeout(r, LOOK_MS, undefined));
@@ -189,38 +197,27 @@ async function voiced(base: Base, draft: Draft): Promise<CustomerLine> {
 
 const doubtful = (mood: Mood): Mood => (mood === "satisfied" ? "doubt" : mood);
 
-/** Where her first doubt comes from. It changes each time, so two talks about the same goods differ. */
-const ANGLES = [
-  "whether it is the real thing",
-  "how long it will last in daily use",
-  "what happens when something goes wrong a month later",
-  "a bad experience you had with the same goods from some other shop",
-  "why you should take it here and not from the shop opposite or online",
-  "how it is made, or what goes into it",
-];
-
 /** The first question: the doubt that customers of these goods really raise. */
 export async function openingLine(base: Base): Promise<CustomerLine> {
-  const angle = ANGLES[Math.floor(Math.random() * ANGLES.length)]!;
   const drafts = await insist(
     (reason) =>
       think({
         reason,
         name: "opening",
         schema: Openings,
-        temperature: 0.9,
+        temperature: 0.7,
         system: `${persona(base)}
 
-Today your doubt is about ${angle}.
-First list three "worries" of that kind that people really have with these very goods, each about one concrete thing you could see, touch, taste or go through.
-Then write five "lines", at least one per worry. Each opens the talk with that worry and ends in a question he can answer with facts. Not about the price.
+You have just walked up. Write six openings in "lines", each about a different complaint. For each:
+- "complaint": in plain English, a complaint that buyers of exactly these goods in India often have after a few days or months of use. Think of what really goes wrong with this material or this work. Quality only, not the price.
+- "line": you raise just that one complaint, in one of two shapes: a plain doubtful question, or a few words on how it went wrong with one from another shop and then the question. One thought, easy to follow on first hearing. It ends in a question that he can answer with facts.
 
 ${flavour(base.language, FLAVOUR.opening)}`,
         user: goods(base.sells),
       }),
     ({ lines }) => usable(lines.map((l) => ({ ...l, heard: "" })), ({ line }) => flaw(line, base, base.sells)),
   );
-  const draft = await best(base, drafts, goods(base.sells));
+  const draft = await best(base, drafts, goods(base.sells), true);
   return voiced(base, { ...draft, mood: doubtful(draft.mood) });
 }
 
