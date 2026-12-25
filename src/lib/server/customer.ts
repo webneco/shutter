@@ -10,7 +10,7 @@ import type { TalkState } from "./state";
 export const ANSWERS = 2;
 const MAX_LINE = 130;
 
-export const PACE: Record<Mood, number> = {
+const PACE: Record<Mood, number> = {
   doubt: 1,
   annoyed: 1.08,
   hurry: 1.2,
