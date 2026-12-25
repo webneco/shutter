@@ -117,22 +117,44 @@ export const loudAt = (loud: Float32Array, seconds: number): number =>
 
 export type Caption = { words: Word[]; start: number; end: number };
 
-/** Groups words into captions short enough to read at a glance. */
-export function captions(words: Word[], maxLetters = 26): Caption[] {
-  const groups: Word[][] = [];
-  let letters = 0;
-  for (const word of words) {
-    const size = word.text.replace(/\p{M}/gu, "").length + 1;
-    const last = groups.at(-1);
-    const paused = last && (/[.…।?!]$/u.test(last.at(-1)!.text) || word.start - last.at(-1)!.end > 0.6);
-    if (!last || paused || letters + size > maxLetters) {
-      groups.push([word]);
-      letters = size;
-    } else {
-      last.push(word);
-      letters += size;
+/** Packs sizes into as few rows as `max` allows, then evens the rows out so no word is left alone. */
+export function evenRows(sizes: number[], max: number): number[][] {
+  const pack = (limit: number) => {
+    const rows: number[][] = [];
+    let filled = Infinity;
+    for (const [i, size] of sizes.entries()) {
+      if (filled + size > limit) {
+        rows.push([]);
+        filled = 0;
+      }
+      rows.at(-1)!.push(i);
+      filled += size;
     }
+    return rows;
+  };
+  const fewest = pack(max).length;
+  let low = 0;
+  let high = max;
+  for (let step = 0; step < 16; step++) {
+    const middle = (low + high) / 2;
+    if (pack(middle).length > fewest) low = middle;
+    else high = middle;
   }
+  return pack(high);
+}
+
+/** Groups words into captions short enough to read at a glance. A sentence or a long pause ends one. */
+export function captions(words: Word[], maxLetters = 26): Caption[] {
+  const spoken: Word[][] = [];
+  for (const word of words) {
+    const last = spoken.at(-1);
+    const before = last?.at(-1);
+    if (!last || !before || /[.…।?!]$/u.test(before.text) || word.start - before.end > 0.6) spoken.push([word]);
+    else last.push(word);
+  }
+  const groups = spoken.flatMap((run) =>
+    evenRows(run.map((w) => w.text.replace(/\p{M}/gu, "").length + 1), maxLetters).map((row) => row.map((i) => run[i]!)),
+  );
   return groups.map((g, i) => ({
     words: g,
     start: i === 0 ? 0 : g[0]!.start,

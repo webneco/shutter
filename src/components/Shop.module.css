@@ -275,6 +275,15 @@
   display: grid;
   margin-bottom: 1.125rem;
 }
+.photo[data-empty="true"] {
+  padding-block: 0.875rem;
+  border-style: dashed;
+  background: #fff3cf;
+}
+.photo small {
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
 .photo input {
   position: absolute;
   width: 1px;

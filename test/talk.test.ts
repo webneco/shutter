@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MOODS } from "../src/lib/types";
 import { newNumbers, wasSaid } from "../src/lib/grounding";
-import { captions, guessWords, layOut, loudness, momentAt, RATE, timeWords, type Spoken } from "../src/lib/scene/timeline";
+import { captions, evenRows, guessWords, layOut, loudness, momentAt, RATE, timeWords, type Spoken } from "../src/lib/scene/timeline";
 import { level, trim } from "../src/lib/sound";
 import { act } from "../src/lib/server/acting";
 import { insist } from "../src/lib/server/customer";
@@ -104,6 +104,15 @@ describe("the film", () => {
     const groups = captions(words);
     expect(groups[0]!.words.map((w) => w.text)).toEqual(["अच्छा?"]);
     expect(groups.flatMap((g) => g.words)).toEqual(words);
+  });
+  it("evens out rows so no word is left alone", () => {
+    expect(evenRows([5, 5, 5, 5, 2], 20).map((r) => r.length)).toEqual([2, 3]);
+    expect(evenRows([4, 4], 20)).toEqual([[0, 1]]);
+    expect(evenRows([30, 5], 20)).toEqual([[0], [1]]);
+    const words = guessWords("भरोसा रखिए और इस बार आप यूज़ करके लेके जाइए आपको अच्छा ही लगेगा", 6);
+    const groups = captions(words);
+    expect(groups.flatMap((g) => g.words)).toEqual(words);
+    expect(Math.min(...groups.map((g) => g.words.length))).toBeGreaterThan(1);
   });
   it("opens the mouth for sound and shuts it for silence", () => {
     const samples = new Float32Array(RATE);

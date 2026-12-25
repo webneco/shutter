@@ -409,8 +409,9 @@ export function Shop() {
             <button className={styles.plain} onClick={togglePlay}>{playing ? t.pause : t.play}</button>
             <button className={styles.plain} onClick={answerAgain}>{t.redo}</button>
           </div>
-          <label className={styles.photo}>
+          <label className={styles.photo} data-empty={!photo}>
             {photo ? t.photoChange : t.photo}
+            {!photo && <small>{t.photoWhy}</small>}
             <input
               type="file"
               accept="image/*"

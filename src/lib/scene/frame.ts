@@ -1,6 +1,6 @@
 import type { Who } from "../types";
 import { CUSTOMER_BOX, drawCustomer, type Pose } from "./customer";
-import { captions, loudAt, momentAt, type Caption, type Film } from "./timeline";
+import { captions, evenRows, loudAt, momentAt, type Caption, type Film } from "./timeline";
 
 export const FRAME = { width: 1080, height: 1920 };
 
@@ -68,13 +68,9 @@ function drawPhoto(ctx: Ctx, photo: ImageBitmap, time: number) {
 
 /** Splits text into lines that fit. */
 function wrap(ctx: Ctx, words: string[], maxWidth: number): string[][] {
-  const lines: string[][] = [[]];
-  for (const word of words) {
-    const line = lines.at(-1)!;
-    if (line.length > 0 && ctx.measureText([...line, word].join(" ")).width > maxWidth) lines.push([word]);
-    else line.push(word);
-  }
-  return lines;
+  const space = ctx.measureText(" ").width;
+  const rows = evenRows(words.map((w) => ctx.measureText(w).width + space), maxWidth + space);
+  return rows.map((row) => row.map((i) => words[i]!));
 }
 
 /** The signboard over the shop, lettered the way sign painters do it: a face and a hard drop shade. */
@@ -161,6 +157,21 @@ function drawTag(ctx: Ctx, text: string, fonts: Fonts, y: number) {
   ctx.fillText(text, 80, y + 36);
 }
 
+/** Bars that move with the owner's own voice, where the photo would be. */
+function drawVoice(ctx: Ctx, loud: Float32Array, within: number, show: number) {
+  const bars = 11;
+  ctx.fillStyle = "#ffffff";
+  ctx.globalAlpha = show;
+  for (let i = 0; i < bars; i++) {
+    const size = Math.max(0.08, loudAt(loud, Math.max(0, within - Math.abs(i - (bars - 1) / 2) * 0.045)));
+    const height = 40 + size * 330 * (1 - Math.abs(i - (bars - 1) / 2) / 9);
+    ctx.beginPath();
+    ctx.roundRect(70 + i * 46, 1330 - height / 2, 26, height, 13);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
 const ease = (x: number) => x * x * (3 - 2 * x);
 
 /** One frame of the finished video. */
@@ -183,6 +194,8 @@ export function drawFilm(ctx: Ctx, film: Film, time: number, fonts: Fonts) {
     },
     lean,
   );
+
+  if (!film.photo && !customerTalks) drawVoice(ctx, segment.loud, within, turn);
 
   const under = drawSign(ctx, film.hook || film.shop || film.sells, fonts);
   drawTag(ctx, [film.shop, film.label].filter(Boolean).join("  |  "), fonts, under);

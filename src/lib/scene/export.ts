@@ -3,6 +3,8 @@ import { mix, RATE, type Film } from "./timeline";
 import { audioContext, toBuffer } from "../sound";
 
 const FPS = 25;
+/** Enough for flat drawing and a photo that hardly moves, and light enough to send on mobile data. */
+const PICTURE_BITS = 2_500_000;
 
 export type Video = { blob: Blob; name: string };
 
@@ -29,7 +31,7 @@ export async function makeVideo(film: Film, fonts: Fonts, onProgress: (done: num
     format: new media.Mp4OutputFormat({ fastStart: "in-memory" }),
     target: new media.BufferTarget(),
   });
-  const picture = new media.CanvasSource(canvas, { codec: "avc", quality: media.QUALITY_HIGH });
+  const picture = new media.CanvasSource(canvas, { codec: "avc", quality: new media.Quality(PICTURE_BITS) });
   const sound = new media.AudioBufferSource({ codec: "aac", quality: media.QUALITY_HIGH });
   output.addVideoTrack(picture, { frameRate: FPS });
   output.addAudioTrack(sound);
@@ -77,7 +79,7 @@ async function recordLive(
   source.connect(into);
   const stream = new MediaStream([...canvas.captureStream(FPS).getTracks(), ...into.stream.getTracks()]);
   const type = ["video/mp4", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t));
-  const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 5_000_000 });
+  const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: PICTURE_BITS });
   const parts: Blob[] = [];
   recorder.ondataavailable = (e) => parts.push(e.data);
   const done = new Promise<void>((resolve) => (recorder.onstop = () => resolve()));
