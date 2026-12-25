@@ -1,7 +1,7 @@
 import { withinBudget } from "@/lib/server/budget";
 import { fail, failFrom, missingKey } from "@/lib/server/http";
 import { speak } from "@/lib/server/sarvam";
-import { TEST_LINES, TEST_VOICES } from "@/lib/voice-test";
+import { TEST_ANSWERS, TEST_LINES, TEST_VOICES } from "@/lib/voice-test";
 
 export const maxDuration = 60;
 
@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   if (noKey) return noKey;
   const query = new URL(request.url).searchParams;
   const voice = TEST_VOICES.find((v) => v.id === query.get("v"));
-  const line = TEST_LINES.find((l) => l.id === query.get("l"));
+  const line = [...TEST_LINES, ...TEST_ANSWERS].find((l) => l.id === query.get("l"));
   if (!voice || !line) return fail("bad_request", 404);
   try {
     if (!(await withinBudget("talk"))) return fail("day_full", 429);

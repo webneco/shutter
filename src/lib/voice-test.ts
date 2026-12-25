@@ -23,3 +23,9 @@ export const TEST_LINES = [
     text: "भैया, जल्दी बताओ ना! बस निकल जाएगी मेरी। असली है या नहीं?",
   },
 ] as const;
+
+/** Two made-up shopkeeper answers, for checking a whole talk without a microphone. */
+export const TEST_ANSWERS = [
+  { id: "jawab1", text: "नहीं दीदी, ये असली चांदी है, इस पे हॉलमार्क लगा है। थोड़ी काली हर चांदी पड़ती है, ले आना, मैं फ़्री में चमका दूँगा।" },
+  { id: "jawab2", text: "अरे, पक्का बिल देता हूँ ना! बिल पे मेरा नंबर है और दुकान बीस साल से यहीं है। जब चाहो आ जाओ।" },
+] as const;
