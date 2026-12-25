@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Item } from "@/lib/card";
 import { startLiveCall, type LiveCall, type Said } from "@/lib/call";
 import { LANGUAGES, languageOf, type Language } from "@/lib/languages";
+import { readPrefill, SHUTTER_URL } from "@/lib/link";
 import { shrink } from "@/lib/photo";
 import { Mic, MicError, MAX_ANSWER_SECONDS, audioContext, openAnswer, openLine, toWav } from "@/lib/sound";
 import type { Video } from "@/lib/scene/export";
@@ -115,6 +116,17 @@ export function Shop() {
   useEffect(() => {
     document.documentElement.lang = tongue;
   }, [tongue]);
+
+  // A link from a Cowork reminder opens the shop with the goods, the price and the language filled in.
+  useEffect(() => {
+    const filled = readPrefill(window.location.search);
+    if (!filled) return;
+    if (filled.sells) {
+      setSells(filled.sells);
+      setPrice(filled.price);
+    }
+    if (filled.language) setLanguage(filled.language);
+  }, []);
 
   useEffect(() => {
     const el = canvas.current!;
@@ -739,6 +751,7 @@ export function Shop() {
             <p role="alert" className={styles.problem}>{problem}</p>
           </form>
           <p className={styles.small}>{t.noFace}</p>
+          <Cowork sells={sells} price={price} language={language} tongue={tongue} />
         </section>
       )}
 
@@ -881,5 +894,65 @@ export function Shop() {
         </section>
       )}
     </main>
+  );
+}
+
+const COWORK_URL = "https://indus.sarvam.ai/indus";
+const CONNECTOR_URL = `${SHUTTER_URL}/api/mcp`;
+
+/** The 9 AM reminder a shopkeeper pastes into a Cowork scheduled task, with their own shop filled in. */
+function reminderFor(sells: string, price: string, language: Language, tongue: Tongue): string {
+  const goods = sells.trim();
+  const lang = languageOf(language);
+  const name = tongue === "hi" ? lang.native : lang.name;
+  if (tongue === "hi") {
+    const shop = goods ? `मेरी दुकान के लिए, जो ${goods}${price ? ` (₹${price})` : ""} बेचती है,` : "मेरी दुकान के लिए";
+    return `हर सुबह 9 बजे Shutter connector से ${shop} आज के ग्राहक का शक और वीडियो की 3 शुरुआत ${name} में लाओ, और मुझे रिकॉर्डिंग के लिए मेरा Shutter लिंक भेजो।`;
+  }
+  const shop = goods ? `for my shop, which sells ${goods}${price ? ` (₹${price})` : ""},` : "for my shop";
+  return `Every morning at 9 AM, use the Shutter connector to fetch today's customer doubt and 3 video openings ${shop} in ${name}, and send me my 1-tap Shutter recording link.`;
+}
+
+/** A closed drawer under the form: the Cowork connector address and a daily reminder, ready to copy. */
+function Cowork({ sells, price, language, tongue }: { sells: string; price: string; language: Language; tongue: Tongue }) {
+  const t = WORDS[tongue];
+  const [copied, setCopied] = useState<"" | "url" | "prompt">("");
+  const reminder = reminderFor(sells, price, language, tongue);
+
+  function copy(what: "url" | "prompt", text: string) {
+    navigator.clipboard
+      .writeText(text)
+      .then(() => {
+        setCopied(what);
+        setTimeout(() => setCopied(""), 1800);
+      })
+      .catch(() => undefined);
+  }
+
+  return (
+    <details className={styles.cowork}>
+      <summary>{t.cowork}</summary>
+      <p>{t.coworkWhy}</p>
+      <ol>
+        <li>{t.coworkStep1}</li>
+        <li>{t.coworkStep2}</li>
+        <li>{t.coworkStep3}</li>
+      </ol>
+      <label htmlFor="cowork-url">{t.coworkUrl}</label>
+      <div className={styles.copyRow}>
+        <input id="cowork-url" readOnly value={CONNECTOR_URL} onFocus={(e) => e.currentTarget.select()} />
+        <button type="button" onClick={() => copy("url", CONNECTOR_URL)}>
+          {copied === "url" ? t.copied : t.copy}
+        </button>
+      </div>
+      <label htmlFor="cowork-prompt">{t.coworkPrompt}</label>
+      <textarea id="cowork-prompt" readOnly rows={4} value={reminder} onFocus={(e) => e.currentTarget.select()} />
+      <button type="button" className={styles.copyPrompt} onClick={() => copy("prompt", reminder)}>
+        {copied === "prompt" ? t.copied : t.coworkCopyPrompt}
+      </button>
+      <a className={styles.openCowork} href={COWORK_URL} target="_blank" rel="noopener noreferrer">
+        {t.coworkOpen}
+      </a>
+    </details>
   );
 }

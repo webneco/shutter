@@ -40,6 +40,23 @@ It works in 11 languages: Hindi, Marathi, English, Gujarati, Tamil, Telugu, Kann
 | Bulbul | Gives the customer her voice. With a voice model that takes stage directions, she acts the line: confused, cross, a laugh, a sigh (`src/lib/server/acting.ts`) |
 | Token Factory | Once the video is ready, an open-weight model (`gemma4`) offers three other lines for the top of the video: trust, punchy and price. Tapping one changes the big letters and the words to post. It also says, in one line, what convinced the customer, and gives two doubts tomorrow's customer could bring. Tapping one of those starts the next talk with that doubt (`src/lib/server/coach.ts`) |
 | Voice Agents | A live call. The owner takes a call from a doubtful customer and talks freely, and she can cut in. What was said shows as it happens. After the call, a doubt she raised can become today's video (`src/lib/call.ts`) |
+| Cowork | Reminds the owner every morning. Shutter is a connector Cowork can add by its address, with no sign-in (`src/app/api/mcp/route.ts`). A Cowork agent asks it for today's customer doubt and three openings for the video, or for a week of posts, and sends the owner a link that opens Shutter with the shop already filled in. The skill for that agent is in `cowork/SKILL.md` |
+
+
+### Set up Cowork
+
+1. In [Sarvam Cowork](https://indus.sarvam.ai/indus), open **Connectors** and choose **Add Your Own Connector**.
+2. Paste `https://shutter-dukaan.vercel.app/api/mcp` and pick no sign-in. Opening that address in a browser shows the connector and its three tools.
+3. Import `cowork/SKILL.md` as a skill.
+4. Make an agent, give it the Shutter connector and the skill, and attach a scheduled task for 9 AM. [`cowork/agent-prompt.md`](cowork/agent-prompt.md) has the instructions and the reminder to paste.
+
+The closed drawer under the form on the page, **Automate daily with Cowork**, has the connector address and a 9 AM reminder with the shop filled in, both ready to copy.
+
+| Tool | What it gives the agent |
+| --- | --- |
+| `get_daily_doubt` | Today's customer doubt, three openings (trust, punchy, price) and the Shutter link |
+| `generate_weekly_reel_plan` | Seven days, each with a different customer objection, an angle and the Shutter link |
+| `get_shutter_link` | The Shutter link, filled in with the goods, the price and the language |
 
 ## How it stays honest
 
@@ -58,7 +75,7 @@ npm run dev
 
 Without a key: `npm run mock:sarvam` in one terminal, then `SARVAM_API_KEY=test SARVAM_BASE_URL=http://localhost:4010 npm run dev` in another.
 
-`npm test` checks the quote check, the choice of her line, spoken goods, rate card prices, the signed talk, the translated lines, caption timing, cutting up a dub and sound clean-up.
+`npm test` checks the quote check, the choice of her line, spoken goods, rate card prices, the signed talk, the translated lines, caption timing, cutting up a dub, sound clean-up and the Cowork connector.
 
 ## Where things are
 
@@ -69,6 +86,8 @@ Without a key: `npm run mock:sarvam` in one terminal, then `SARVAM_API_KEY=test 
 | `src/lib/sound.ts` | The microphone and sound clean-up |
 | `src/components/Shop.tsx` | The page the owner uses |
 | `src/lib/call.ts` | The live call, through the Voice Agents browser SDK |
+| `src/app/api/mcp/route.ts` | The Cowork connector, an MCP server with three tools |
+| `cowork` | The Cowork skill and the agent setup |
 
 ## What is kept
 
