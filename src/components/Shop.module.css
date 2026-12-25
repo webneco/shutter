@@ -625,3 +625,127 @@
 .cowork :focus-visible {
   outline-color: var(--blue-light);
 }
+
+.cowork h2 {
+  margin-top: 1.25rem;
+  font-size: 1.25rem;
+}
+.week {
+  margin-top: 1rem;
+  padding: 0.25rem 0.875rem 1rem;
+  border: 2px solid #e6dcd6;
+  border-radius: 14px;
+}
+.week h2 {
+  margin-top: 0.625rem;
+}
+.week p {
+  font-size: 1rem;
+}
+.preview {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 0.75rem;
+  padding: 0.25rem 1rem;
+  border: 0;
+  border-radius: 12px;
+  background: var(--yellow);
+  color: var(--ink);
+  font-weight: 800;
+  cursor: pointer;
+}
+.preview:disabled {
+  background: #efe6df;
+  color: #6b564c;
+  cursor: not-allowed;
+}
+.weekStatus {
+  font-weight: 600;
+}
+.weekStatus:not(:empty) {
+  margin-top: 0.5rem;
+}
+.days {
+  display: grid;
+  gap: 0.625rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.days li {
+  padding: 0.75rem 0.875rem;
+  border-radius: 12px;
+  background: #fff3cf;
+}
+.days small {
+  font-weight: 800;
+  color: var(--blue-deep);
+}
+.dayDoubt {
+  margin-top: 0.125rem;
+  font-size: 1.125rem !important;
+  font-weight: 700;
+}
+.dayAngle {
+  margin-top: 0.25rem;
+  font-size: 0.9375rem !important;
+}
+.days button {
+  min-height: 44px;
+  margin-top: 0.625rem;
+  padding: 0 0.875rem;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+.steps {
+  margin: 0.625rem 0 0;
+  padding-left: 1.5rem;
+}
+.steps > li + li {
+  margin-top: 1rem;
+}
+.steps b {
+  display: block;
+  font-weight: 600;
+}
+.download {
+  display: inline-grid;
+  place-items: center;
+  min-height: 44px;
+  margin-top: 0.5rem;
+  padding: 0 0.875rem;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.625rem;
+}
+.pills span {
+  min-width: 3.25rem;
+  font-weight: 700;
+}
+.pills button {
+  min-height: 44px;
+  padding: 0 0.875rem;
+  border: 0;
+  border-radius: 999px;
+  background: #e4ebfa;
+  color: var(--blue-deep);
+  font-weight: 600;
+  cursor: pointer;
+}
+.pills button[aria-pressed="true"] {
+  background: var(--blue);
+  color: #fff;
+}

@@ -107,7 +107,7 @@ export async function weeklyPlan(shop: ShopInput): Promise<WeekPlan> {
     system: `You plan one week of short videos for a small shop owner in India. Each video is a doubtful customer asking about the goods and the owner answering aloud in Shutter.
 Return only one JSON object with the key "days": exactly seven objects, in order from day 1 to day 7, each with:
 - "objection": a different doubt a real buyer of these goods would raise at the counter, as a question of 6 to 16 words in street speech. Each day doubts something else: quality, price, durability, trust, freshness, fit, after-sales care, or whatever suits these goods.
-- "angle": one short sentence, in English, saying how the owner can answer that doubt in the video.
+- "angle": one short sentence saying how the owner can answer that doubt in the video, in the same language as the objection.
 Write every "objection" in ${name}, in its own script. The customer only asks and doubts; she never states that something about this shop is true, and never says another shop sells cheaper as a fact. Never invent a price, a discount, a brand or a promise. No emoji.`,
     user: goodsOf(shop),
   });
