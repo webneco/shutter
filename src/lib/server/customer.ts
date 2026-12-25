@@ -7,7 +7,7 @@ import type { TalkState } from "./state";
 
 /** The owner answers this many times, then the customer gives in. */
 export const ANSWERS = 2;
-const MAX_LINE = 120;
+const MAX_LINE = 130;
 
 const PACE: Record<Mood, number> = {
   doubt: 1,
@@ -37,7 +37,7 @@ const FLAVOUR = {
   again: `- He said "मैडम, एक साल की गारंटी है।" heard: "एक साल की गारंटी" line: "एक साल की गारंटी? और उसके अगले दिन बिगड़ा तो हाथ खड़े कर दोगे ना?"
 - He said "आज सुबह ही बनाए हैं।" heard: "आज सुबह" line: "आज सुबह? सब यही बोलते हैं! एक चखाओगे?"
 - He said "अरे, सब यही ले जाते हैं।" heard: "सब यही ले जाते हैं" line: "सब कौन? मुझे तो आज तक कोई नहीं मिला। टिकेगा कितना, ये बताओ?"`,
-  givein: `- He said "ले जाओ, पसंद न आए तो वापस कर देना।" heard: "वापस कर देना" line: "अच्छा बाबा, मान गई। आधा किलो तौल दो।"
+  givein: `- He said "ले जाओ, पसंद न आए तो वापस कर देना।" heard: "वापस कर देना" line: "अच्छा बाबा, मान गई। निकालो एक।"
 - He said "नंबर ले लो मेरा।" heard: "नंबर" line: "चलो ठीक है, पैक कर दो। नंबर भी लिख देना।"`,
 };
 
@@ -80,19 +80,24 @@ export function flaw(line: string, base: Pick<Base, "language">, said: string): 
 
 const tidy = (line: string) => line.replace(/["“”„«»]/g, "").replace(/\s+/g, " ").trim();
 
-/** Asks until an answer passes `pick`. A model that keeps failing ends as an error, never as a bad line. */
+/**
+ * Asks twice at once and takes the first answer that passes `pick`, because the owner is waiting.
+ * If neither passes it asks twice more. A model that keeps failing ends as an error, never as a bad line.
+ */
 async function insist<T, R>(ask: () => Promise<T>, pick: (value: T) => R | null): Promise<R> {
-  let last: unknown = null;
-  for (let attempt = 0; attempt < 4; attempt++) {
+  const once = async () => {
+    const picked = pick(await ask());
+    if (picked === null) throw new SarvamError("think", 502);
+    return picked;
+  };
+  for (let round = 0; ; round++) {
     try {
-      const picked = pick(await ask());
-      if (picked) return picked;
+      return await Promise.any([once(), once()]);
     } catch (error) {
-      if (!(error instanceof SarvamError) || error.status !== 502) throw error;
-      last = error;
+      const first: unknown = error instanceof AggregateError ? error.errors[0] : error;
+      if (round >= 2 || !(first instanceof SarvamError) || first.status !== 502) throw first;
     }
   }
-  throw last ?? new SarvamError("think", 502);
 }
 
 function firstGood(drafts: Draft[], ok: (draft: Draft) => string | null): Draft | null {
@@ -120,8 +125,19 @@ async function voiced(base: Base, draft: Draft): Promise<CustomerLine> {
 
 const doubtful = (mood: Mood): Mood => (mood === "satisfied" ? "doubt" : mood);
 
+/** Where her first doubt comes from. It changes each time, so two talks about the same goods differ. */
+const ANGLES = [
+  "whether it is the real thing",
+  "how long it will last in daily use",
+  "what happens when something goes wrong a month later",
+  "a bad experience you had with the same goods from some other shop",
+  "why you should take it here and not from the shop opposite or online",
+  "how it is made, or what goes into it",
+];
+
 /** The first question: the doubt that customers of these goods really raise. */
 export async function openingLine(base: Base): Promise<CustomerLine> {
+  const angle = ANGLES[Math.floor(Math.random() * ANGLES.length)]!;
   const draft = await insist(
     () =>
       think({
@@ -130,7 +146,8 @@ export async function openingLine(base: Base): Promise<CustomerLine> {
         temperature: 0.9,
         system: `${persona(base)}
 
-First list three "worries" people really have when they buy these goods: is it genuine, will it last, is it fresh, will it shrink or fade or break, who fixes it. They must fit these goods.
+Today your doubt is about ${angle}.
+First list three "worries" of that kind that people really have with these very goods, each about one concrete thing you could see, touch, taste or go through.
 Then write three "lines", one per worry, best first. Each opens the talk with that worry and ends in a question he can answer with facts. Not about the price.
 
 ${flavour(base.language, FLAVOUR.opening)}`,
