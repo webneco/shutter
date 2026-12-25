@@ -315,9 +315,10 @@ export async function writePost(state: TalkState, language = state.language): Pr
         schema: PostShape,
         temperature: 0.4,
         system: `You write the text a small shop owner in India posts with a short video. The video is a customer's doubt and the owner's answer. Write in ${name}, in its own script, as the owner would.
-- "hook": what the customer doubts about these goods, as one complete question of 3 to 6 words ending in "?", for the big letters on the video. Name the goods in it, so it makes sense to someone who has not heard the talk. Like: जूते बारिश झेल लेंगे?
+- "hook": what the customer doubts about these goods, as one complete question of 3 to 6 words ending in "?", for the big letters on the video. Name the goods in it, so it makes sense to someone who has not heard the talk.${language === "hi-IN" ? " Like: जूते बारिश झेल लेंगे?" : ""}
 - "caption": one or two short sentences with the answer, then three hashtags. Use only facts the shopkeeper said. No promise, price, number or superlative he did not say. No emoji.`,
-        user: said,
+        // Reading a talk in one language, the model slips back into it unless the last thing it reads says otherwise.
+        user: `${said}\n\nWrite "hook" and "caption" in ${name}, in ${name} script.`,
       }),
     ({ hook, caption }) =>
       hook.length <= 48 &&
@@ -325,6 +326,7 @@ export async function writePost(state: TalkState, language = state.language): Pr
       hook.trim().split(/\s+/).length >= 3 &&
       caption.length <= 400 &&
       inOwnScript(hook, language) &&
+      inOwnScript(caption.replace(/#\S+/g, ""), language) &&
       newNumbers(`${hook} ${caption}`, said).length === 0
         ? { hook: tidy(hook), caption: caption.trim() }
         : null,
