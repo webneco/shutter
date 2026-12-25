@@ -20,7 +20,7 @@ const telugu = Anek_Telugu({ subsets: ["telugu"], preload: false, variable: "--a
 const faces = [sign, devanagari, bangla, gujarati, gurmukhi, kannada, malayalam, odia, tamil, telugu];
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://haal-chaal-six.vercel.app"),
+  metadataBase: new URL("https://ek-baat-batao.vercel.app"),
   title: "Ek Baat Batao: answer one doubtful customer, get today's post",
   description:
     "An AI customer walks into your shop with a doubt. Answer by voice and the talk becomes a captioned video for Instagram and WhatsApp Status.",
