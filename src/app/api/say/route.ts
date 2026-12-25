@@ -16,12 +16,14 @@ export async function POST(request: Request) {
   const noKey = missingKey();
   if (noKey) return noKey;
   if (tooMany(request, "say", 25)) return fail("slow_down", 429);
-  const audio = (await request.formData().catch(() => null))?.get("audio");
+  const form = await request.formData().catch(() => null);
+  const audio = form?.get("audio");
+  const spoken = LANGUAGE_CODES.find((code) => code === form?.get("language"));
   if (!(audio instanceof Blob) || audio.size < 100) return fail("bad_audio", 400);
   if (audio.size > MAX_BYTES) return fail("too_long", 413);
   try {
     if (!(await withinBudget("say"))) return fail("day_full", 429);
-    const { goods, language } = await dictate(audio);
+    const { goods, language } = await dictate(audio, spoken);
     const [item] = cleanItems({ items: [goods] });
     if (!item) return fail("say_unclear", 422);
     const known = LANGUAGE_CODES.find((code) => code === language) ?? null;

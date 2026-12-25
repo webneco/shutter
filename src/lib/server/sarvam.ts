@@ -277,14 +277,14 @@ const GOODS_RULES = `The speaker is a shopkeeper in India saying what they sell,
 "price": number | null, the price in rupees in digits ("साढ़े चार सौ" is 450). null if no price was said. Never guess one.`;
 
 /** Dictate: a few spoken words about the goods, tidied into a name and a price. */
-export async function dictate(audio: Blob): Promise<{ goods: z.infer<typeof Goods>; language: string | null }> {
+export async function dictate(audio: Blob, language: Language | "auto" = "auto"): Promise<{ goods: z.infer<typeof Goods>; language: string | null }> {
   const data = await call(
     "dictate",
     "/v2/dictate",
     () => {
       const form = new FormData();
       form.set("file", audio, "goods.wav");
-      form.set("language_code", "auto");
+      form.set("language_code", language);
       form.set("mode", "transcribe");
       form.set("output_rules", GOODS_RULES);
       return { method: "POST", body: form };
@@ -292,14 +292,14 @@ export async function dictate(audio: Blob): Promise<{ goods: z.infer<typeof Good
     15_000,
   );
   const { text, output, language_code } = parse("dictate", Dictation, data);
-  const language = language_code ?? null;
+  const found = language_code ?? null;
   try {
     const goods = Goods.parse(JSON.parse((output?.text ?? "").replace(/^[^{]*|[^}]*$/g, "")));
-    return { goods, language };
+    return { goods, language: found };
   } catch {
     // Without the tidy form, a few plain words are still a name. A whole sentence is not.
     console.warn("dictate off the form", output?.degraded ? "degraded" : "text");
-    if (text.trim() && text.trim().split(/\s+/).length <= 5) return { goods: { name: text.replace(/[.।,!?]/g, "") }, language };
+    if (text.trim() && text.trim().split(/\s+/).length <= 5) return { goods: { name: text.replace(/[.।,!?]/g, "") }, language: found };
     throw new SarvamError("dictate", 422);
   }
 }
