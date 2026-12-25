@@ -153,12 +153,14 @@ async function best(base: Base, drafts: Draft[], talk: string, vary = false): Pr
   const { name } = languageOf(base.language);
   const look = think({
     name: "second_look",
+    // Writing down what each draft says is all the thinking it needs.
+    reason: false,
     schema: Look,
     temperature: 0,
     system: `You have listened to people haggle at shop counters in India all your life, and ${name} is your mother tongue. Below is a talk at a counter and ${drafts.length} drafts of what the customer, ${base.who === "aunty" ? "a woman" : "a man"}, says next. One of them will be spoken aloud in a video.
 
 Look at each draft in order, in "drafts":
-- "says": what it literally says, in English, word for word, mistakes included.
+- "says": what it literally says, in short, plain English, mistakes included.
 - "fault": what is wrong with it, in a few English words, or "none".
 A draft is wrong when:
 - it makes no sense, or fears something that is good ("I am afraid the stitching is strong")
