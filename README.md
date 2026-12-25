@@ -1,24 +1,40 @@
 # Shutter (शटर)
 
-**A doubtful customer walks into your shop. You answer, and the talk becomes today's post.**
+**Answer one doubtful customer by voice, get today's shop video.**
 
-Small shop owners answer the same questions at the counter all day, yet most rarely post online: there's no time, and a script and a camera feel like work. Here an AI customer does the asking. It speaks with real doubt, listens to the owner's answer, and picks at the exact words he used. The two voices, live captions and a photo become a vertical video for Instagram and WhatsApp Status. No face, no script, no editing.
+[Try it live](https://shutter-dukaan.vercel.app) on a phone or a laptop. No login.
+
+![The Shutter home page: a red signboard, a box asking what you sell, and a doubtful customer looking in under a half-raised shutter](docs/shutter.jpg)
+
+Small shop owners answer the same questions at the counter all day, yet many rarely post online. There's no time, and a script and a camera feel like work. In Shutter an AI customer does the asking. She speaks with real doubt, listens to the answer, and picks at the exact words the owner used. The two voices, live captions and a photo become a vertical video for Instagram and WhatsApp Status. No face, no script, no editing.
 
 The name is the shop's shutter and the camera's: raise one and the other starts.
-
-Live: https://shutter-dukaan.vercel.app
 
 Built for the Sarvam Year-End Hackathon, December 2026. Track: Post More Online.
 
 ## How a talk works
 
-1. The owner says what he sells and raises the shutter.
-2. **Sarvam 105B** writes the doubt customers of those goods really have. **Bulbul** speaks it.
-3. The owner answers aloud. **Saaras** writes the answer down with the time of every word.
-4. Sarvam 105B must name the words it doubts. The server checks that the owner really said them (`src/lib/grounding.ts`) before the customer throws them back.
-5. After two answers the customer gives in. The phone builds the MP4 itself, with captions timed to each word.
+1. The owner says what they sell and raises the shutter.
+2. The customer asks the doubt that buyers of those goods really have.
+3. The owner answers aloud, as they would at the counter.
+4. The customer picks up the owner's own words and doubts them again.
+5. After two answers she gives in. The phone builds the MP4 itself, with captions timed to each word, and offers a line to post with it.
 
-The customer never praises the shop, never says a price nobody mentioned, and is marked "AI voice" on the video.
+It works in 11 languages: Hindi, Marathi, English, Gujarati, Tamil, Telugu, Kannada, Bengali, Malayalam, Punjabi and Odia.
+
+## What Sarvam does
+
+| Product | Its part |
+| --- | --- |
+| Saaras | Writes the owner's answer down, with the time of every word for the captions |
+| Sarvam 105B | Thinks as the customer: what to doubt, when to give in, and the words for the post |
+| Bulbul | Gives the customer her voice |
+
+## How it stays honest
+
+- The model must name the words it doubts, and the server checks that the owner really said them (`src/lib/grounding.ts`).
+- The customer never praises the shop and never says a price nobody mentioned.
+- The video marks the customer as an AI voice.
 
 ## Run it
 
@@ -32,9 +48,18 @@ Without a key: `npm run mock:sarvam` in one terminal, then `SARVAM_API_KEY=test 
 
 `npm test` checks the quote check, the signed talk, caption timing and sound clean-up.
 
+## Where things are
+
+| Path | What it holds |
+| --- | --- |
+| `src/lib/server` | The customer's thinking, the Sarvam calls, the signed talk and the daily limit |
+| `src/lib/scene` | The drawn shop and customer, the captions and the MP4 export |
+| `src/lib/sound.ts` | The microphone and sound clean-up |
+| `src/components/Shop.tsx` | The page the owner uses |
+
 ## What is kept
 
-Nothing on our server. The talk travels with the phone, signed so it can't be edited. The owner's answer goes to Sarvam to be written down. The photo and the finished video never leave the phone unless the owner shares them.
+The server keeps no talk, only a count of the day's customers. The talk travels with the phone, signed so it can't be edited. The owner's answer goes to Sarvam to be written down. The photo and the finished video never leave the phone unless the owner shares them.
 
 ## License
 
