@@ -1,78 +1,58 @@
 /**
- * Stands in for Sarvam during local checks, so the whole flow can run without a key or credits.
- * The family in it is invented. Start it with `npm run mock:sarvam`.
+ * Stands in for Sarvam during local checks, so the whole talk can run without a key or credits.
+ * The shop in it is invented. Start it with `npm run mock:sarvam`.
  */
 import { createServer } from "node:http";
 
-const PARTS = [
-  "बाळा कसा आहेस गुरुवारी माझ्या गुडघ्याची तपासणी आहे डॉक्टरांकडे सकाळी जायचं आहे",
-  "नेहाच्या लग्नाची खरेदी सुरू झाली आहे आणि मी यंदा लिंबाचं नवीन लोणचं घातलंय",
-];
-const ITEMS = [
-  {
-    kind: "health",
-    quote: "गुरुवारी माझ्या गुडघ्याची तपासणी आहे",
-    said: "माँ ने बताया कि गुरुवार को उनके घुटने की जाँच है।",
-    ask: "घुटने की जाँच के लिए डॉक्टर के पास कब जाना है?",
-  },
-  {
-    kind: "event",
-    quote: "नेहाच्या लग्नाची खरेदी सुरू झाली आहे",
-    said: "नेहा की शादी की ख़रीदारी शुरू हो गई है।",
-    ask: "नेहा की शादी के लिए अब तक क्या-क्या लिया?",
-  },
-  {
-    kind: "news",
-    quote: "मुंबईला परवा येणार आहे असं म्हणाली",
-    said: "यह बात नोट में नहीं है।",
-    ask: "यह सवाल दिखना नहीं चाहिए?",
-  },
-];
+const ANSWER = "नहीं मैडम ये असली चांदी है काली पड़े तो मुफ़्त में पॉलिश कर दूँगा";
+const REPLIES = {
+  opening: { line: "भैया, ये चांदी काली तो नहीं पड़ेगी ना?", mood: "doubt" },
+  come_back: { heard: "मुफ़्त में पॉलिश", line: "मुफ़्त में पॉलिश? और दुकान बंद मिली तो किसे पकड़ूँगी?", mood: "annoyed" },
+  give_in: { heard: "असली चांदी है", line: "चलो ठीक है, दिखाओ ज़रा।", mood: "satisfied" },
+  post: { hook: "चांदी काली पड़ेगी?", caption: "असली चांदी है। काली पड़े तो मुफ़्त में पॉलिश।\n#चांदी #पायल #दुकान" },
+};
 
-let heard = 0;
-
-function tone(seconds, hz) {
+function wav(seconds, hz) {
   const rate = 24_000;
   const count = Math.round(seconds * rate);
-  const wav = Buffer.alloc(44 + count * 2);
-  wav.write("RIFF", 0);
-  wav.writeUInt32LE(36 + count * 2, 4);
-  wav.write("WAVEfmt ", 8);
-  wav.writeUInt32LE(16, 16);
-  wav.writeUInt16LE(1, 20);
-  wav.writeUInt16LE(1, 22);
-  wav.writeUInt32LE(rate, 24);
-  wav.writeUInt32LE(rate * 2, 28);
-  wav.writeUInt16LE(2, 32);
-  wav.writeUInt16LE(16, 34);
-  wav.write("data", 36);
-  wav.writeUInt32LE(count * 2, 40);
-  for (let i = 0; i < count; i++)
-    wav.writeInt16LE(Math.round(Math.sin((2 * Math.PI * hz * i) / rate) * 6000), 44 + i * 2);
-  return wav;
+  const out = Buffer.alloc(44 + count * 2);
+  out.write("RIFF", 0);
+  out.writeUInt32LE(36 + count * 2, 4);
+  out.write("WAVEfmt ", 8);
+  out.writeUInt32LE(16, 16);
+  out.writeUInt16LE(1, 20);
+  out.writeUInt16LE(1, 22);
+  out.writeUInt32LE(rate, 24);
+  out.writeUInt32LE(rate * 2, 28);
+  out.writeUInt16LE(2, 32);
+  out.writeUInt16LE(16, 34);
+  out.write("data", 36);
+  out.writeUInt32LE(count * 2, 40);
+  for (let i = 0; i < count; i++) {
+    const syllable = Math.max(0, Math.sin((2 * Math.PI * 3 * i) / rate));
+    out.writeInt16LE(Math.round(Math.sin((2 * Math.PI * hz * i) / rate) * 7000 * syllable), 44 + i * 2);
+  }
+  return out;
 }
 
 const routes = {
-  "/speech-to-text": () => {
-    const transcript = PARTS[heard++ % PARTS.length];
-    const words = transcript.split(" ").map((text, i) => ({ text, start: 0.5 + i * 0.6, end: 1 + i * 0.6 }));
-    return { request_id: "mock", transcript, language_code: "mr-IN", language_probability: 0.9, words };
-  },
-  "/v2/chat/completions": () => ({
-    choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: JSON.stringify({ noticed: ["knee check-up"], items: ITEMS }) } }],
+  "/speech-to-text": () => ({
+    transcript: ANSWER,
+    words: ANSWER.split(" ").map((text, i) => ({ text, start: 0.1 + i * 0.3, end: 0.38 + i * 0.3 })),
   }),
-  "/text-to-speech": () => ({ request_id: "mock", audios: [tone(0.8, 330).toString("base64")] }),
+  "/v2/chat/completions": (body) => ({
+    choices: [{ message: { content: JSON.stringify(REPLIES[JSON.parse(body).response_format.json_schema.name]) } }],
+  }),
+  "/text-to-speech": () => ({ audios: [wav(2.6, 230).toString("base64")] }),
 };
 
 const port = Number(process.env.MOCK_PORT ?? 4010);
 createServer((request, response) => {
-  request.resume();
+  const parts = [];
+  request.on("data", (part) => parts.push(part));
   request.on("end", () => {
     const route = routes[request.url];
-    if (!route || !request.headers["api-subscription-key"]) {
-      response.writeHead(route ? 403 : 404).end("{}");
-      return;
-    }
-    response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(route()));
+    if (!route || !request.headers["api-subscription-key"]) return response.writeHead(route ? 403 : 404).end("{}");
+    response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(route(Buffer.concat(parts).toString())));
   });
 }).listen(port, () => console.log(`Mock Sarvam on http://localhost:${port}`));

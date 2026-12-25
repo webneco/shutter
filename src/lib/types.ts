@@ -1,39 +1,29 @@
-import type { BriefLanguage } from "./languages";
-
 export type Word = { text: string; start: number; end: number };
 
-/** One transcribed piece of the voice note. `proof` shows the text came from our own transcription. */
-export type TranscriptPart = {
-  transcript: string;
-  language: string | null;
-  /** How sure Saaras is of the language, from 0 to 1. */
-  sure: number;
-  words: Word[];
-  proof: string;
+export type Who = "aunty" | "uncle";
+
+/** How the customer says a line. It picks the face, the pace and the shape of the caption. */
+export const MOODS = ["doubt", "annoyed", "hurry", "surprised", "satisfied"] as const;
+export type Mood = (typeof MOODS)[number];
+
+export type CustomerLine = {
+  text: string;
+  mood: Mood;
+  /** The owner's words this line picks at. Empty for the first question. */
+  heard: string;
+  /** MP3, base64. */
+  audio: string;
 };
 
-/** Text the server agreed to speak, with the proof /api/speak asks for. */
-export type SpokenLine = { text: string; proof: string };
+export type Post = { hook: string; caption: string };
 
-export type AskItem = {
-  id: string;
-  kind: "event" | "health" | "person" | "errand" | "news";
-  /** What the parent said, in the brief's language. */
-  said: SpokenLine;
-  /** What to ask on the call, in the brief's language. */
-  ask: SpokenLine;
-  /** The parent's exact words, copied from the transcript and never from the model. */
-  quote: string;
-  part: number;
-  /** Seconds from the start of that part. Null when word times are missing. */
-  clip: { start: number; end: number } | null;
+export type TalkStarted = { line: CustomerLine; who: Who; state: string };
+
+export type TalkAnswered = {
+  answer: { transcript: string; words: Word[] };
+  /** Missing when nothing could be heard, so the owner can answer again. */
+  line: CustomerLine | null;
+  state: string;
+  /** Comes with the last line. */
+  post: Post | null;
 };
-
-export type ItemsResponse = {
-  items: AskItem[];
-  /** How many items were left out because their quote was not in the note. */
-  dropped: number;
-  language: BriefLanguage;
-};
-
-export type ApiError = { error: string };

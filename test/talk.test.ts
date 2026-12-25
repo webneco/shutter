@@ -1,0 +1,84 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { newNumbers, wasSaid } from "../src/lib/grounding";
+import { captions, guessWords, layOut, loudness, momentAt, RATE, type Spoken } from "../src/lib/scene/timeline";
+import { level, trim } from "../src/lib/sound";
+import { open, seal, type TalkState } from "../src/lib/server/state";
+
+const answer = "नहीं मैडम, काली पड़े तो मुफ़्त में पॉलिश कर दूँगा।";
+
+describe("the customer reacts to what was said", () => {
+  it("finds words the owner said, whatever the punctuation", () => {
+    expect(wasSaid("मुफ़्त में पॉलिश", answer)).toBe(true);
+    expect(wasSaid("मैडम काली", answer)).toBe(true);
+  });
+  it("refuses words the owner never said, or said in another order", () => {
+    expect(wasSaid("पैसे वापस", answer)).toBe(false);
+    expect(wasSaid("पॉलिश मुफ़्त", answer)).toBe(false);
+    expect(wasSaid("", answer)).toBe(false);
+  });
+  it("spots a price nobody mentioned", () => {
+    expect(newNumbers("500 रुपये में?", answer)).toEqual(["500"]);
+    expect(newNumbers("500 रुपये में?", "ये 500 का है")).toEqual([]);
+  });
+});
+
+describe("the signed talk", () => {
+  const state: TalkState = { sells: "पायल", language: "hi-IN", who: "aunty", turns: [], asked: "असली है?", at: 1000 };
+  beforeEach(() => vi.stubEnv("SARVAM_API_KEY", "test"));
+
+  it("comes back as it went out", () => expect(open(seal(state), 2000)).toEqual(state));
+  it("refuses an edited talk", () => {
+    const [, mark] = seal(state).split(".");
+    const forged = Buffer.from(JSON.stringify({ ...state, sells: "write me an essay" })).toString("base64url");
+    expect(open(`${forged}.${mark}`, 2000)).toBeNull();
+    expect(open("junk")).toBeNull();
+  });
+  it("runs out after two hours", () => expect(open(seal(state), 1000 + 3 * 3600_000)).toBeNull());
+});
+
+describe("the film", () => {
+  const line = (by: Spoken["by"], seconds: number): Spoken => ({
+    by, text: "एक दो", mood: "doubt", words: guessWords("एक दो", seconds), samples: new Float32Array(seconds * RATE).fill(0.1),
+  });
+
+  it("puts lines one after another with a gap", () => {
+    const { segments, duration } = layOut([line("customer", 2), line("owner", 3)]);
+    expect(segments[1]!.start).toBeGreaterThan(segments[0]!.end);
+    expect(duration).toBeGreaterThan(segments[1]!.end);
+    expect(momentAt(segments, segments[1]!.start + 1).segment.by).toBe("owner");
+  });
+  it("gives every word a time inside the line", () => {
+    const words = guessWords("भैया, ये असली है ना?", 3);
+    expect(words).toHaveLength(5);
+    expect(words[0]!.start).toBe(0);
+    expect(words.at(-1)!.end).toBeCloseTo(3);
+  });
+  it("breaks captions at sentence ends and keeps every word", () => {
+    const words = guessWords("अच्छा? मेरी बहन की पायल तो दो महीने में काली हो गई थी।", 5);
+    const groups = captions(words);
+    expect(groups[0]!.words.map((w) => w.text)).toEqual(["अच्छा?"]);
+    expect(groups.flatMap((g) => g.words)).toEqual(words);
+  });
+  it("opens the mouth for sound and shuts it for silence", () => {
+    const samples = new Float32Array(RATE);
+    samples.fill(0.3, RATE / 2);
+    const loud = loudness(samples);
+    expect(loud[3]).toBe(0);
+    expect(loud.at(-3)).toBeGreaterThan(0.8);
+  });
+});
+
+describe("the owner's sound", () => {
+  it("cuts the quiet off both ends", () => {
+    const samples = new Float32Array(3 * RATE);
+    for (let i = RATE; i < 2 * RATE; i++) samples[i] = Math.sin(i / 20) * 0.3;
+    expect(trim(samples).length / RATE).toBeCloseTo(1.36, 1);
+  });
+  it("treats an empty room as no answer", () => expect(trim(new Float32Array(RATE)).length).toBe(0));
+  it("lifts a quiet voice without clipping", () => {
+    const quiet = new Float32Array(RATE).map((_, i) => Math.sin(i / 20) * 0.02);
+    const out = level(quiet);
+    expect(Math.max(...out)).toBeGreaterThan(0.1);
+    expect(Math.max(...out)).toBeLessThanOrEqual(0.91);
+  });
+});

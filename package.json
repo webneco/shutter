@@ -1,5 +1,5 @@
 {
-  "name": "haal-chaal",
+  "name": "ek-baat-batao",
   "version": "0.1.0",
   "private": true,
   "license": "MIT",
@@ -12,7 +12,9 @@
     "mock:sarvam": "node test/mock-sarvam.mjs"
   },
   "dependencies": {
+    "@mediabunny/aac-encoder": "^1.66.8",
     "@vercel/functions": "^4.0.8",
+    "mediabunny": "^1.66.8",
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

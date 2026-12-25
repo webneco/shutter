@@ -1,0 +1,34 @@
+import type { Language } from "./languages";
+import type { Problem } from "./server/http";
+import type { TalkAnswered, TalkStarted, Who } from "./types";
+
+export class TalkError extends Error {
+  constructor(readonly problem: Problem | "offline") {
+    super(problem);
+  }
+}
+
+async function send<T>(path: string, init: RequestInit): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(path, { method: "POST", ...init });
+  } catch {
+    throw new TalkError("offline");
+  }
+  const body: unknown = await response.json().catch(() => null);
+  if (!response.ok) throw new TalkError((body as { problem?: Problem } | null)?.problem ?? "broken");
+  return body as T;
+}
+
+export const callCustomer = (sells: string, language: Language, who: Who) =>
+  send<TalkStarted>("/api/talk", {
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sells, language, who }),
+  });
+
+export function sendAnswer(state: string, audio: Blob) {
+  const form = new FormData();
+  form.set("state", state);
+  form.set("audio", audio, "answer.wav");
+  return send<TalkAnswered>("/api/talk/answer", { body: form });
+}

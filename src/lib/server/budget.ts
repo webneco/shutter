@@ -5,11 +5,11 @@ import { getCache } from "@vercel/functions";
  * through Vercel's Runtime Cache. Two requests at the same moment can count as one, so treat the
  * limit as close, not exact.
  */
-const PER_BRIEF = { transcribe: 3, items: 1, speak: 6 } as const;
+const PER_TALK = { talk: 1, answer: 3 } as const;
 
-export function dailyLimit(step: keyof typeof PER_BRIEF): number {
-  const briefs = Number(process.env.DAILY_BRIEFS);
-  return (Number.isInteger(briefs) && briefs > 0 ? briefs : 50) * PER_BRIEF[step];
+export function dailyLimit(step: keyof typeof PER_TALK): number {
+  const talks = Number(process.env.DAILY_TALKS);
+  return (Number.isInteger(talks) && talks > 0 ? talks : 80) * PER_TALK[step];
 }
 
 /** The day turns over at midnight in India, not at midnight UTC. */
@@ -18,7 +18,7 @@ export function indiaDay(now = new Date()): string {
 }
 
 /** Counts this call. Returns false once the day's share is used up. */
-export async function withinBudget(step: keyof typeof PER_BRIEF): Promise<boolean> {
+export async function withinBudget(step: keyof typeof PER_TALK): Promise<boolean> {
   const cache = getCache({ namespace: "budget" });
   const key = `${indiaDay()}:${step}`;
   const used = Number((await cache.get(key)) ?? 0);

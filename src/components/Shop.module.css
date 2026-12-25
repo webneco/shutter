@@ -1,0 +1,363 @@
+.street {
+  min-height: 100dvh;
+  position: relative;
+}
+
+.shop {
+  overflow: hidden;
+  background: var(--blue);
+}
+.shop canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* On a phone the shop is the whole screen until the video is ready. */
+.street[data-phase="shut"] .shop {
+  position: fixed;
+  inset: 0;
+}
+.street:not([data-phase="shut"], [data-phase="film"]) .shop {
+  position: fixed;
+  inset: 0;
+}
+.street[data-phase="film"] .shop {
+  height: 58dvh;
+  aspect-ratio: 9 / 16;
+  margin: 0 auto;
+}
+
+/* Closed: the painted shutter with the signboard and the form. */
+.intro {
+  position: relative;
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: max(1rem, env(safe-area-inset-top)) 1.125rem 2rem;
+}
+.tongue {
+  display: block;
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.sign {
+  margin-top: 0.25rem;
+  padding: 1rem 0.75rem 0.75rem;
+  background: var(--red);
+  box-shadow: inset 0 0 0 7px var(--red), inset 0 0 0 10px var(--yellow);
+  color: var(--yellow);
+  font-family: var(--sign);
+  font-weight: 400;
+  font-size: clamp(2.5rem, 12.5vw, 3.75rem);
+  line-height: 1.2;
+  text-align: center;
+  text-shadow: 3px 3px 0 #5e0a0a;
+}
+.sign span {
+  white-space: nowrap;
+}
+.sign small {
+  display: block;
+  font-size: 1.375rem;
+  text-shadow: 1.5px 1.5px 0 #5e0a0a;
+}
+.promise {
+  margin: 1.25rem 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.ask {
+  padding: 1.125rem;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 18px;
+}
+.ask label,
+.result label {
+  display: block;
+  font-weight: 700;
+}
+.ask input,
+.ask select,
+.result input:not([type="file"]) {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 0.375rem;
+  padding: 0 0.875rem;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+}
+.ask ::placeholder,
+.result ::placeholder {
+  color: #6f5d54;
+  opacity: 1;
+}
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0 1.125rem;
+}
+.examples button {
+  min-height: 44px;
+  padding: 0 0.875rem;
+  border: 0;
+  border-radius: 12px;
+  background: #e4ebfa;
+  color: var(--blue-deep);
+  font-weight: 600;
+}
+.examples button[aria-pressed="true"] {
+  background: var(--blue);
+  color: #fff;
+}
+.ask :focus-visible,
+.result :focus-visible {
+  outline-color: var(--blue-light);
+}
+
+.main {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 60px;
+  margin-top: 1.125rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 14px;
+  background: linear-gradient(90deg, #ff9d0a calc(var(--done, 0) * 100%), var(--yellow) 0);
+  color: var(--ink);
+  font-size: 1.375rem;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+}
+.main:active:not(:disabled) {
+  transform: translateY(2px);
+}
+.problem {
+  font-weight: 700;
+  color: #a3140d;
+}
+.problem:not(:empty) {
+  margin-top: 0.75rem;
+}
+.small {
+  margin-top: 1rem;
+}
+
+/* Open: the buttons sit on the counter the canvas draws. */
+.counter {
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(100vw * 440 / 1080);
+  min-height: 8.5rem;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.375rem;
+  padding: 0 1rem env(safe-area-inset-bottom);
+  color: #fff;
+}
+.counter p {
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.25;
+}
+.mic {
+  --level: 0;
+  min-height: 60px;
+  min-width: 11rem;
+  padding: 0 2rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--yellow);
+  color: var(--ink);
+  font-size: 1.5rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.mic:disabled {
+  background: #8a4a3c;
+  color: #f7ddd3;
+  cursor: default;
+}
+.mic[data-on="true"] {
+  background: var(--red);
+  color: #fff;
+  box-shadow: 0 0 0 calc(4px + var(--level) * 22px) rgb(255 198 26 / 0.85);
+}
+.side {
+  display: flex;
+  gap: 1rem;
+}
+.side button {
+  min-height: 44px;
+  padding: 0 0.5rem;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.side button:disabled {
+  visibility: hidden;
+}
+
+/* What was said, for screen readers on a phone and in plain sight on a laptop. */
+.log {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.result {
+  max-width: 30rem;
+  margin: 0 auto;
+  padding: 1.25rem 1.125rem 2.5rem;
+  background: var(--paper);
+  color: var(--ink);
+}
+.result h2 {
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.result h3 {
+  font-size: 1.125rem;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  align-items: end;
+  margin: 0.875rem 0 1.125rem;
+}
+.row > * {
+  flex: 1 1 9rem;
+}
+.plain,
+.photo {
+  display: grid;
+  place-items: center;
+  min-height: 52px;
+  padding: 0.25rem 1rem;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: none;
+  color: var(--ink);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.result .photo {
+  display: grid;
+  margin-bottom: 1.125rem;
+}
+.photo input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.photo:focus-within {
+  outline: 3px solid var(--blue-light);
+  outline-offset: 3px;
+}
+.caption {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 2px solid #e6dcd6;
+}
+.caption p {
+  margin: 0.375rem 0 0.875rem;
+  white-space: pre-line;
+}
+.quiet {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 1.25rem;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+/* On a laptop the shop stands on the right and everything else on the left. */
+@media (min-width: 860px) {
+  .street {
+    display: grid;
+    grid-template-columns: minmax(0, 30rem) auto;
+    justify-content: center;
+    align-items: center;
+    gap: clamp(2rem, 6vw, 6rem);
+    padding: 3dvh 2rem;
+  }
+  .street[data-phase] .shop {
+    position: relative;
+    inset: auto;
+    order: 2;
+    height: min(94dvh, 900px);
+    aspect-ratio: 9 / 16;
+    margin: 0;
+    border: 10px solid var(--ink);
+  }
+  .intro,
+  .result {
+    margin: 0;
+    padding: 0;
+  }
+  .result {
+    padding: 1.75rem;
+    border-radius: 18px;
+  }
+  .counter {
+    height: 22.9%;
+  }
+  .log {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 0.75rem;
+    font-size: 1.375rem;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  .log li {
+    justify-self: start;
+    padding: 0.5rem 1rem;
+    border-radius: 10px;
+    background: var(--yellow);
+    color: var(--ink);
+  }
+  .log li[data-by="owner"] {
+    justify-self: end;
+    background: #fff;
+    color: var(--blue);
+  }
+}

@@ -1,56 +1,37 @@
-# Haal Chaal (हाल चाल)
+# Ek Baat Batao (एक बात बताओ)
 
-Haal Chaal turns your parent's voice note into a short spoken brief, so you know what to ask before you ring home.
+**A doubtful customer walks into your shop. You answer, and the talk becomes today's post.**
 
-People who live away from home put off calling because they run out of things to say. The answers are often already in the family's voice notes, played once and forgotten. Your parent changes nothing. They send a note the way they always do, in their own language, and you hear up to three things to ask, in yours.
+Small shop owners answer the same questions at the counter all day, yet most rarely post online: there's no time, and a script and a camera feel like work. Here an AI customer does the asking. It speaks with real doubt, listens to the owner's answer, and picks at the exact words he used. The two voices, live captions and a photo become a vertical video for Instagram and WhatsApp Status. No face, no script, no editing.
 
-Built for the Sarvam Year-End Hackathon, 25 to 30 December 2026. This is work in progress.
+Built for the Sarvam Year-End Hackathon, December 2026. Track: Post More Online.
 
-## How it works
+## How a talk works
 
-1. The browser opens the note and cuts it at pauses into pieces under 30 seconds.
-2. **Saaras** writes down each piece and gives the time of every word.
-3. **Sarvam 105B** suggests up to three things to ask, each with the parent's exact words.
-4. The server looks for those words in the transcript. If they aren't there, the item is dropped.
-5. **Bulbul** speaks the brief. After each line you hear your parent's own voice saying the words it came from.
+1. The owner says what he sells and raises the shutter.
+2. **Sarvam 105B** writes the doubt customers of those goods really have. **Bulbul** speaks it.
+3. The owner answers aloud. **Saaras** writes the answer down with the time of every word.
+4. Sarvam 105B must name the words it doubts. The server checks that the owner really said them (`src/lib/grounding.ts`) before the customer throws them back.
+5. After two answers the customer gives in. The phone builds the MP4 itself, with captions timed to each word.
 
-A note can be in any of the 22 Indian languages Saaras hears, or English. The brief can be spoken in Hindi, English, Marathi, Bengali, Gujarati, Kannada, Malayalam, Odia, Punjabi, Tamil or Telugu.
-
-## Privacy
-
-- The app has no login and no database. The recording, transcript and brief live in the open page and clear when it closes.
-- Audio and text go to Sarvam to be processed. Sarvam's own data settings decide how long it keeps them, so set your workspace's Model API policy to no retention before using real notes.
-- Transcripts are never written to the server's logs.
-- The person who recorded the note should know and agree. The app asks before it starts.
+The customer never praises the shop, never says a price nobody mentioned, and is marked "AI voice" on the video.
 
 ## Run it
 
-You need Node 20.9 or newer and a key from [Indus](https://indus.sarvam.ai).
-
-```bash
+```sh
 npm install
-cp .env.example .env.local   # add your SARVAM_API_KEY
+cp .env.example .env.local   # add your Sarvam key
 npm run dev
 ```
 
-To try the flow without a key, run `npm run mock:sarvam` in a second terminal, then set `SARVAM_BASE_URL=http://localhost:4010` and any value for `SARVAM_API_KEY`. The mock returns an invented family's note, whatever you upload.
+Without a key: `npm run mock:sarvam` in one terminal, then `SARVAM_API_KEY=test SARVAM_BASE_URL=http://localhost:4010 npm run dev` in another.
 
-```bash
-npm test           # quote checking, audio splitting, request proofs, daily limit
-npm run typecheck
-```
+`npm test` checks the quote check, the signed talk, caption timing and sound clean-up.
 
-## Where things are
+## What is kept
 
-| Path | What it does |
-| --- | --- |
-| `src/lib/grounding.ts` | Decides whether a quote is really in the note |
-| `src/lib/audio.ts` | Cuts notes at pauses and lifts out the parent's words |
-| `src/lib/pipeline.ts` | Runs the steps in the browser and orders the brief |
-| `src/lib/server/sarvam.ts` | The three Sarvam calls |
-| `src/lib/server/budget.ts` | Caps what the public link can spend in a day |
-| `src/lib/server/proof.ts` | Stops the public link being used as a free Sarvam proxy |
+Nothing on our server. The talk travels with the phone, signed so it can't be edited. The owner's answer goes to Sarvam to be written down. The photo and the finished video never leave the phone unless the owner shares them.
 
-## Licence
+## License
 
 MIT

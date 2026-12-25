@@ -1,6 +1,6 @@
 import { withinBudget } from "@/lib/server/budget";
-import { dayIsFull, fail, failFrom, missingKey } from "@/lib/server/http";
-import { speakAs } from "@/lib/server/sarvam";
+import { fail, failFrom, missingKey } from "@/lib/server/http";
+import { speak } from "@/lib/server/sarvam";
 import { TEST_LINES, TEST_VOICES } from "@/lib/voice-test";
 
 export const maxDuration = 60;
@@ -12,11 +12,11 @@ export async function GET(request: Request) {
   const query = new URL(request.url).searchParams;
   const voice = TEST_VOICES.find((v) => v.id === query.get("v"));
   const line = TEST_LINES.find((l) => l.id === query.get("l"));
-  if (!voice || !line) return fail("No such clip.", 404);
+  if (!voice || !line) return fail("bad_request", 404);
   try {
-    if (!(await withinBudget("speak"))) return dayIsFull();
-    const audio = await speakAs({ text: line.text, language: "hi-IN", speaker: voice.speaker });
-    return new Response(audio, {
+    if (!(await withinBudget("talk"))) return fail("day_full", 429);
+    const audio = await speak({ text: line.text, language: "hi-IN", speaker: voice.speaker });
+    return new Response(Buffer.from(audio, "base64"), {
       headers: { "Content-Type": "audio/mpeg", "Cache-Control": "public, max-age=3600, s-maxage=604800" },
     });
   } catch (error) {

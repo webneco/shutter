@@ -1,0 +1,450 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { LANGUAGES, type Language } from "@/lib/languages";
+import { Mic, MicError, MAX_ANSWER_SECONDS, audioContext, openAnswer, openLine, toWav } from "@/lib/sound";
+import type { Video } from "@/lib/scene/export";
+import type { Fonts } from "@/lib/scene/frame";
+import { LiveShop } from "@/lib/scene/live";
+import { RATE, guessWords, layOut, type Film, type Spoken } from "@/lib/scene/timeline";
+import { TalkError, callCustomer, sendAnswer } from "@/lib/talk";
+import type { CustomerLine, Post, Who } from "@/lib/types";
+import { PROBLEMS, WORDS, type Tongue } from "@/lib/words";
+import styles from "./Shop.module.css";
+
+type Phase = "shut" | "coming" | "asking" | "turn" | "recording" | "thinking" | "film";
+
+const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function readFonts(): Fonts {
+  const css = getComputedStyle(document.body);
+  return { sign: css.getPropertyValue("--sign").trim(), text: css.getPropertyValue("--text").trim() };
+}
+
+/** A canvas can't wait for a font by itself, so the letters it needs are fetched first. */
+async function loadFonts(fonts: Fonts, text: string) {
+  await Promise.all([
+    document.fonts.load(`400 80px ${fonts.sign}`, text),
+    document.fonts.load(`800 80px ${fonts.text}`, text),
+    document.fonts.load(`600 36px ${fonts.text}`, text),
+  ]).catch(() => undefined);
+}
+
+async function customerSpoken(line: CustomerLine): Promise<Spoken> {
+  const samples = await openLine(line.audio);
+  return { by: "customer", text: line.text, mood: line.mood, samples, words: guessWords(line.text, samples.length / RATE) };
+}
+
+export function Shop() {
+  const [tongue, setTongue] = useState<Tongue>("en");
+  const [phase, setPhase] = useState<Phase>("shut");
+  const [sells, setSells] = useState("");
+  const [language, setLanguage] = useState<Language>("hi-IN");
+  const [problem, setProblem] = useState("");
+  const [lines, setLines] = useState<Spoken[]>([]);
+  const [seconds, setSeconds] = useState(0);
+
+  const [post, setPost] = useState<Post | null>(null);
+  const [shopName, setShopName] = useState("");
+  const [photo, setPhoto] = useState<ImageBitmap | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
+  const [video, setVideo] = useState<(Video & { url: string }) | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const live = useRef<LiveShop | null>(null);
+  const mic = useRef<Mic | null>(null);
+  const fonts = useRef<Fonts | null>(null);
+  const meter = useRef<HTMLButtonElement>(null);
+  const who = useRef<Who>("aunty");
+  const state = useRef("");
+  /** The state before the last answer, so that answer can be given again. */
+  const before = useRef("");
+  /** Changes when the shop closes, so late replies from the old talk are dropped. */
+  const visit = useRef(0);
+  const finish = useRef<() => void>(() => {});
+
+  const t = WORDS[tongue];
+  const say = useCallback((key: keyof (typeof PROBLEMS)["en"]) => setProblem(PROBLEMS[tongue][key]), [tongue]);
+
+  useEffect(() => {
+    if (/^(hi|mr)\b/.test(navigator.language)) setTongue("hi");
+  }, []);
+  useEffect(() => {
+    document.documentElement.lang = tongue;
+  }, [tongue]);
+
+  useEffect(() => {
+    const el = canvas.current!;
+    fonts.current = readFonts();
+    const shop = new LiveShop(el, fonts.current, calm());
+    live.current = shop;
+    mic.current = new Mic();
+    shop.onFilmEnd = () => setPlaying(false);
+    const fit = new ResizeObserver(([entry]) => {
+      const { width, height } = entry!.contentRect;
+      if (width && height) shop.resize(width, height);
+    });
+    fit.observe(el.parentElement!);
+    return () => {
+      fit.disconnect();
+      shop.destroy();
+      mic.current?.release();
+    };
+  }, []);
+
+  const explain = useCallback(
+    (error: unknown) => {
+      if (error instanceof TalkError) say(error.problem);
+      else if (error instanceof MicError && error.reason !== "silent") say(`mic_${error.reason}`);
+      else if (error instanceof MicError) setProblem(t.again);
+      else say("broken");
+    },
+    [say, t.again],
+  );
+
+  function closeShop() {
+    visit.current++;
+    mic.current?.release();
+    live.current?.drop();
+    if (video) URL.revokeObjectURL(video.url);
+    setVideo(null);
+    setProgress(null);
+    setPlaying(false);
+    setPost(null);
+    setLines([]);
+    setProblem("");
+    setPhase("shut");
+  }
+
+  async function openShop(goods = sells) {
+    const what = goods.trim();
+    if (what.length < 2) return say("bad_request");
+    audioContext();
+    const mine = ++visit.current;
+    const shop = live.current!;
+    who.current = Math.random() < 0.6 ? "aunty" : "uncle";
+    setProblem("");
+    setLines([]);
+    setPost(null);
+    setPhase("coming");
+    shop.sign = what;
+    void loadFonts(fonts.current!, what);
+    shop.raise();
+    try {
+      const started = await callCustomer(what, language, who.current);
+      const line = await customerSpoken(started.line);
+      await loadFonts(fonts.current!, line.text);
+      if (mine !== visit.current) return;
+      state.current = started.state;
+      setLines([line]);
+      shop.enter(started.who);
+      setPhase("asking");
+      await new Promise((r) => setTimeout(r, calm() ? 0 : 450));
+      if (mine !== visit.current) return;
+      await shop.say(line.words, line.mood, line.samples);
+      if (mine === visit.current) setPhase((p) => (p === "asking" ? "turn" : p));
+    } catch (error) {
+      if (mine !== visit.current) return;
+      shop.drop();
+      setPhase("shut");
+      explain(error);
+    }
+  }
+
+  async function startAnswer() {
+    setProblem("");
+    live.current!.hush();
+    try {
+      await mic.current!.start();
+    } catch (error) {
+      return explain(error);
+    }
+    live.current!.wait("listening");
+    setSeconds(0);
+    setPhase("recording");
+  }
+
+  async function finishAnswer() {
+    const mine = visit.current;
+    const shop = live.current!;
+    setPhase("thinking");
+    try {
+      const samples = await openAnswer(await mic.current!.stop());
+      shop.wait("thinking");
+      const sent = state.current;
+      const reply = await sendAnswer(sent, await toWav(samples));
+      if (mine !== visit.current) return;
+      if (!reply.line) throw new MicError("silent");
+      const answer: Spoken = {
+        by: "owner",
+        text: reply.answer.transcript,
+        mood: "doubt",
+        samples,
+        words: reply.answer.words.length ? reply.answer.words : guessWords(reply.answer.transcript, samples.length / RATE),
+      };
+      const line = await customerSpoken(reply.line);
+      const all = [...lines, answer, line];
+      await loadFonts(fonts.current!, all.map((l) => l.text).join(" ") + (reply.post?.hook ?? ""));
+      if (mine !== visit.current) return;
+      before.current = sent;
+      state.current = reply.state;
+      setLines(all);
+      setPhase("asking");
+      await shop.say(line.words, line.mood, line.samples);
+      if (mine !== visit.current) return;
+      if (line.mood === "satisfied") {
+        mic.current!.release();
+        setPost(reply.post);
+        setPhase("film");
+      } else setPhase((p) => (p === "asking" ? "turn" : p));
+    } catch (error) {
+      if (mine !== visit.current) return;
+      shop.wait("listening");
+      setPhase("turn");
+      explain(error);
+    }
+  }
+  useEffect(() => {
+    finish.current = finishAnswer;
+  });
+
+  // While recording: the ring follows the voice, the clock runs, and a long answer ends by itself.
+  useEffect(() => {
+    if (phase !== "recording") return;
+    const began = performance.now();
+    const level = () => mic.current?.level ?? 0;
+    live.current!.hearing = level;
+    let raf = requestAnimationFrame(function follow() {
+      meter.current?.style.setProperty("--level", level().toFixed(3));
+      raf = requestAnimationFrame(follow);
+    });
+    const clock = setInterval(() => {
+      const now = (performance.now() - began) / 1000;
+      setSeconds(Math.floor(now));
+      if (now >= MAX_ANSWER_SECONDS) finish.current();
+    }, 200);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearInterval(clock);
+      live.current!.hearing = () => 0;
+    };
+  }, [phase]);
+
+  function answerAgain() {
+    state.current = before.current;
+    const kept = lines.slice(0, -2);
+    const last = kept.at(-1)!;
+    setLines(kept);
+    setPost(null);
+    if (video) URL.revokeObjectURL(video.url);
+    setVideo(null);
+    setPlaying(false);
+    setPhase("asking");
+    void live.current!.say(last.words, last.mood, last.samples).then(() => setPhase((p) => (p === "asking" ? "turn" : p)));
+  }
+
+  const film = useCallback((): Film => {
+    const { segments, duration } = layOut(lines);
+    return { who: who.current, segments, duration, hook: post?.hook ?? "", shop: shopName.trim(), sells, photo, label: t.tag };
+  }, [lines, post, shopName, sells, photo, t.tag]);
+
+  useEffect(() => {
+    if (phase !== "film" || lines.length === 0) return;
+    const made = film();
+    void loadFonts(fonts.current!, `${made.shop}${made.label}${made.sells}`).then(() => live.current?.showFilm(made));
+    setVideo((old) => {
+      if (old) URL.revokeObjectURL(old.url);
+      return null;
+    });
+  }, [phase, film, lines.length]);
+
+  function togglePlay() {
+    if (playing) live.current!.hush();
+    else live.current!.playFilm();
+    setPlaying(!playing);
+  }
+
+  async function make() {
+    setProblem("");
+    live.current!.hush();
+    setPlaying(false);
+    setProgress(0);
+    const mine = visit.current;
+    try {
+      const { makeVideo } = await import("@/lib/scene/export");
+      const made = await makeVideo(film(), fonts.current!, setProgress);
+      if (mine !== visit.current) return;
+      setVideo({ ...made, url: URL.createObjectURL(made.blob) });
+    } catch (error) {
+      console.error(error);
+      say("video");
+    } finally {
+      setProgress(null);
+    }
+  }
+
+  async function share() {
+    if (!video) return;
+    const file = new File([video.blob], video.name, { type: video.blob.type });
+    try {
+      await navigator.share({ files: [file], text: post?.caption });
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError")) say("broken");
+    }
+  }
+  const canShare =
+    video !== null &&
+    typeof navigator.canShare === "function" &&
+    navigator.canShare({ files: [new File([video.blob], video.name, { type: video.blob.type })] });
+
+  const talking = phase !== "shut" && phase !== "film";
+  const status = {
+    shut: "",
+    coming: t.coming,
+    asking: t.listen,
+    turn: t.yourTurn,
+    recording: `${seconds} / ${MAX_ANSWER_SECONDS}`,
+    thinking: t.thinking,
+    film: t.ready,
+  }[phase];
+
+  return (
+    <main className={styles.street} data-phase={phase}>
+      <div className={styles.shop}>
+        <canvas ref={canvas} role="img" aria-label={status || t.sign} />
+        {talking && (
+          <div className={styles.counter}>
+            <p role="status">{problem || status}</p>
+            <button
+              ref={meter}
+              className={styles.mic}
+              data-on={phase === "recording"}
+              disabled={phase !== "turn" && phase !== "recording"}
+              onClick={phase === "recording" ? finishAnswer : startAnswer}
+            >
+              {phase === "recording" ? t.done : t.speak}
+            </button>
+            <div className={styles.side}>
+              <button
+                disabled={phase !== "turn"}
+                onClick={() => {
+                  const last = lines.at(-1)!;
+                  setPhase("asking");
+                  void live.current!.say(last.words, last.mood, last.samples).then(() => setPhase((p) => (p === "asking" ? "turn" : p)));
+                }}
+              >
+                {t.replay}
+              </button>
+              <button onClick={closeShop}>{t.leave}</button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {phase === "shut" && (
+        <section className={styles.intro}>
+          <button className={styles.tongue} lang={tongue === "en" ? "hi" : "en"} onClick={() => setTongue(tongue === "en" ? "hi" : "en")}>
+            {t.other}
+          </button>
+          <h1 className={styles.sign}>
+            <span lang="hi">{t.sign}</span>
+            {tongue === "en" && <small>{t.name}</small>}
+          </h1>
+          <p className={styles.promise}>{t.promise}</p>
+          <form
+            className={styles.ask}
+            onSubmit={(e) => {
+              e.preventDefault();
+              void openShop();
+            }}
+          >
+            <label htmlFor="sells">{t.sells}</label>
+            <input id="sells" value={sells} maxLength={60} placeholder={t.sellsHint} autoComplete="off" onChange={(e) => setSells(e.target.value)} />
+            <div className={styles.examples}>
+              {t.examples.map((example) => (
+                <button key={example} type="button" aria-pressed={sells === example} onClick={() => setSells(example)}>
+                  {example}
+                </button>
+              ))}
+            </div>
+            <label htmlFor="language">{t.language}</label>
+            <select id="language" value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
+              {LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.native === l.name ? l.name : `${l.native} (${l.name})`}
+                </option>
+              ))}
+            </select>
+            <button className={styles.main}>{t.open}</button>
+            <p role="alert" className={styles.problem}>{problem}</p>
+          </form>
+          <p className={styles.small}>{t.noFace}</p>
+        </section>
+      )}
+
+      {talking && (
+        <ol className={styles.log} aria-live="polite">
+          {lines.map((l, i) => (
+            <li key={i} data-by={l.by}>{l.text}</li>
+          ))}
+        </ol>
+      )}
+
+      {phase === "film" && (
+        <section className={styles.result}>
+          <h2>{t.ready}</h2>
+          <div className={styles.row}>
+            <button className={styles.plain} onClick={togglePlay}>{playing ? t.pause : t.play}</button>
+            <button className={styles.plain} onClick={answerAgain}>{t.redo}</button>
+          </div>
+          <label className={styles.photo}>
+            {photo ? t.photoChange : t.photo}
+            <input
+              type="file"
+              accept="image/*"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (file) setPhoto(await createImageBitmap(file).catch(() => photo));
+              }}
+            />
+          </label>
+          <label htmlFor="shop-name">{t.shop}</label>
+          <input id="shop-name" value={shopName} maxLength={28} placeholder={t.shopHint} autoComplete="organization" onChange={(e) => setShopName(e.target.value)} />
+
+          {video ? (
+            <div className={styles.row}>
+              {canShare && <button className={styles.main} onClick={share}>{t.share}</button>}
+              <a className={canShare ? styles.plain : styles.main} href={video.url} download={video.name}>{t.save}</a>
+            </div>
+          ) : (
+            <button className={styles.main} disabled={progress !== null} onClick={make} style={{ "--done": progress ?? 0 } as React.CSSProperties}>
+              {progress === null ? t.make : `${t.making} ${Math.round(progress * 100)}%`}
+            </button>
+          )}
+          <p role="alert" className={styles.problem}>{problem}</p>
+
+          {post && (
+            <div className={styles.caption}>
+              <h3>{t.caption}</h3>
+              <p>{post.caption}</p>
+              <button
+                className={styles.plain}
+                onClick={() =>
+                  navigator.clipboard.writeText(post.caption).then(() => {
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1800);
+                  })
+                }
+              >
+                {copied ? t.copied : t.copy}
+              </button>
+            </div>
+          )}
+          <button className={styles.quiet} onClick={closeShop}>{t.next}</button>
+        </section>
+      )}
+    </main>
+  );
+}
