@@ -4,9 +4,17 @@ import { readLanguage, readPrefill, readPrice, shutterLink } from "../src/lib/li
 
 const ENDPOINT = "http://localhost/api/mcp";
 
-function post(body: unknown) {
-  return POST(new Request(ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) }));
+function post(body: unknown, headers: Record<string, string> = {}) {
+  return POST(
+    new Request(ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...headers },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    }),
+  );
 }
+
+const get = (accept?: string) => GET(new Request(ENDPOINT, { headers: accept ? { Accept: accept } : {} }));
 
 const rpc = (method: string, params?: unknown, id: number | string = 1) => ({ jsonrpc: "2.0", id, method, ...(params === undefined ? {} : { params }) });
 
@@ -14,7 +22,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("the Cowork connector", () => {
   it("says what it is when opened", async () => {
-    const response = await GET();
+    const response = await get();
     const body = await response.json();
     expect(response.headers.get("access-control-allow-origin")).toBe("*");
     expect(body.name).toBe("shutter-cowork-connector");
@@ -70,7 +78,55 @@ describe("the Cowork connector", () => {
 
   it("refuses an unknown tool and an unknown method", async () => {
     expect((await (await post(rpc("tools/call", { name: "delete_shop", arguments: { sells: "sarees" } }))).json()).error.code).toBe(-32602);
-    expect((await (await post(rpc("resources/list"))).json()).error.code).toBe(-32601);
+    expect((await (await post(rpc("logging/setLevel"))).json()).error.code).toBe(-32601);
+  });
+
+  it("tells a client that opens a stream of server messages that there is none", async () => {
+    const response = await get("text/event-stream");
+    expect(response.status).toBe(405);
+    expect(response.headers.get("allow")).toBe("POST, OPTIONS, DELETE");
+    expect(response.headers.get("access-control-allow-origin")).toBe("*");
+  });
+
+  it("still describes itself when asked for JSON", async () => {
+    const response = await get("application/json");
+    expect(response.status).toBe(200);
+    expect((await response.json()).name).toBe("shutter-cowork-connector");
+    expect((await get("application/json, text/event-stream")).status).toBe(200);
+  });
+
+  it("gives a new session id and the protocol version when a session starts", async () => {
+    const response = await post(rpc("initialize", { protocolVersion: "2025-03-26" }));
+    expect(response.headers.get("mcp-session-id")).toMatch(/^[0-9a-f-]{36}$/);
+    expect(response.headers.get("mcp-protocol-version")).toBe("2025-03-26");
+    const later = await post(rpc("tools/list"), { "Mcp-Session-Id": "kept-session", "MCP-Protocol-Version": "2025-06-18" });
+    expect(later.headers.get("mcp-session-id")).toBe("kept-session");
+    expect(later.headers.get("mcp-protocol-version")).toBe("2025-06-18");
+  });
+
+  it("answers as an event stream when the client only reads one", async () => {
+    const response = await post(rpc("initialize", { protocolVersion: "2025-06-18" }), { Accept: "text/event-stream" });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("text/event-stream; charset=utf-8");
+    const text = await response.text();
+    expect(text.startsWith("event: message\ndata: ")).toBe(true);
+    const payload = JSON.parse(text.split("data: ")[1]!.trim());
+    expect(payload.result.serverInfo.name).toBe("shutter-cowork-connector");
+    const both = await post(rpc("ping"), { Accept: "application/json, text/event-stream" });
+    expect(both.headers.get("content-type")).toContain("application/json");
+  });
+
+  it("says it has no resources or prompts, instead of an error", async () => {
+    expect((await (await post(rpc("resources/list"))).json()).result).toEqual({ resources: [] });
+    expect((await (await post(rpc("prompts/list"))).json()).result).toEqual({ prompts: [] });
+    const cancelled = await post({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: 1 } });
+    expect(cancelled.status).toBe(202);
+  });
+
+  it("answers a batch, and stays quiet when the batch is only notices", async () => {
+    const body = await (await post([rpc("ping", undefined, 7), { jsonrpc: "2.0", method: "notifications/initialized" }, rpc("tools/list", undefined, 8)])).json();
+    expect(body.map((r: { id: number }) => r.id)).toEqual([7, 8]);
+    expect((await post([{ jsonrpc: "2.0", method: "notifications/initialized" }])).status).toBe(202);
   });
 
   it("refuses a body that isn't JSON", async () => {

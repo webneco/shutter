@@ -8,12 +8,13 @@ export const maxDuration = 60;
 
 const SERVER = { name: "shutter-cowork-connector", version: "1.0.0" };
 const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const DEFAULT_PROTOCOL = "2025-06-18";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Accept, Authorization, Mcp-Session-Id, Mcp-Protocol-Version, Last-Event-ID",
-  "Access-Control-Expose-Headers": "Mcp-Session-Id, Mcp-Protocol-Version",
+  "Access-Control-Allow-Headers": "Content-Type, Accept, Authorization, Mcp-Session-Id, MCP-Protocol-Version, Last-Event-ID",
+  "Access-Control-Expose-Headers": "Mcp-Session-Id, MCP-Protocol-Version",
   "Access-Control-Max-Age": "86400",
 };
 
@@ -60,38 +61,84 @@ export const TOOLS = [
 ];
 
 type Id = string | number | null;
+type Rpc = { jsonrpc: "2.0"; id: Id; result?: unknown; error?: { code: number; message: string } };
 
-const json = (body: unknown, status = 200) =>
-  NextResponse.json(body, { status, headers: { ...CORS, "Cache-Control": "no-store" } });
+/** What one answer carries besides its body: the protocol version, and a session id when there is one. */
+type Marks = { protocol: string; session?: string };
 
-const ok = (id: Id, result: unknown) => json({ jsonrpc: "2.0", id, result });
+const acceptOf = (request: Request) => (request.headers.get("accept") ?? "").toLowerCase();
 
-const error = (id: Id, code: number, message: string, status = 200) => json({ jsonrpc: "2.0", id, error: { code, message } }, status);
+const marksOf = (request: Request, extra: Partial<Marks> = {}): Marks => {
+  const asked = request.headers.get("mcp-protocol-version") ?? "";
+  const session = request.headers.get("mcp-session-id") ?? undefined;
+  return { protocol: PROTOCOLS.includes(asked) ? asked : DEFAULT_PROTOCOL, ...(session ? { session } : {}), ...extra };
+};
 
-const toolError = (id: Id, text: string) => ok(id, { content: [{ type: "text", text }], isError: true });
+function headersFor(marks: Marks, more: Record<string, string> = {}) {
+  return {
+    ...CORS,
+    "Cache-Control": "no-store",
+    "MCP-Protocol-Version": marks.protocol,
+    ...(marks.session ? { "Mcp-Session-Id": marks.session } : {}),
+    ...more,
+  };
+}
 
-/** What the connector is, for anyone (or any connector check) that opens the address in a browser. */
-export async function GET() {
-  return json({
-    ...SERVER,
-    title: "Shutter",
-    description: "Daily customer doubts, video openings and ready Shutter recording links for small shops in India.",
-    protocol: "mcp",
-    transport: "streamable-http",
-    protocolVersions: PROTOCOLS,
-    endpoint: `${SHUTTER_URL}/api/mcp`,
-    auth: "none",
-    tools: TOOLS.map(({ name, description }) => ({ name, description })),
-  });
+/** A client that only reads an event stream gets the answer as one; everyone else gets plain JSON. */
+function wantsStream(request: Request) {
+  const accept = acceptOf(request);
+  return accept.includes("text/event-stream") && !accept.includes("application/json") && !accept.includes("*/*");
+}
+
+function reply(request: Request, payload: unknown, marks: Marks, status = 200) {
+  if (wantsStream(request)) {
+    return new NextResponse(`event: message\ndata: ${JSON.stringify(payload)}\n\n`, {
+      status,
+      headers: headersFor(marks, { "Content-Type": "text/event-stream; charset=utf-8" }),
+    });
+  }
+  return NextResponse.json(payload, { status, headers: headersFor(marks) });
+}
+
+const empty = (status: number, more: Record<string, string> = {}) => new NextResponse(null, { status, headers: { ...CORS, ...more } });
+
+const ok = (id: Id, result: unknown): Rpc => ({ jsonrpc: "2.0", id, result });
+const fail = (id: Id, code: number, message: string): Rpc => ({ jsonrpc: "2.0", id, error: { code, message } });
+const toolError = (id: Id, text: string): Rpc => ok(id, { content: [{ type: "text", text }], isError: true });
+
+const INFO = {
+  ...SERVER,
+  title: "Shutter",
+  description: "Daily customer doubts, video openings and ready Shutter recording links for small shops in India.",
+  protocol: "mcp",
+  transport: "streamable-http",
+  protocolVersions: PROTOCOLS,
+  endpoint: `${SHUTTER_URL}/api/mcp`,
+  auth: "none",
+  tools: TOOLS.map(({ name, description }) => ({ name, description })),
+};
+
+/**
+ * What the connector is, for anyone (or any connector check) that opens the address in a browser.
+ * An MCP client opening the stream of server messages gets 405, because this server sends none.
+ */
+export async function GET(request: Request) {
+  const accept = acceptOf(request);
+  console.log("[mcp]", "GET", { accept, ua: (request.headers.get("user-agent") ?? "").slice(0, 80) });
+  if (accept.includes("text/event-stream") && !accept.includes("application/json")) {
+    return empty(405, { Allow: "POST, OPTIONS, DELETE", "Cache-Control": "no-store" });
+  }
+  return NextResponse.json(INFO, { headers: { ...CORS, "Cache-Control": "no-store" } });
 }
 
 export async function OPTIONS() {
-  return new NextResponse(null, { status: 204, headers: CORS });
+  return empty(204);
 }
 
 /** Streamable HTTP lets a client end its session. This server keeps none, so there is nothing to end. */
-export async function DELETE() {
-  return new NextResponse(null, { status: 204, headers: CORS });
+export async function DELETE(request: Request) {
+  console.log("[mcp]", "DELETE", { hasSession: Boolean(request.headers.get("mcp-session-id")) });
+  return empty(204);
 }
 
 /** Sarvam Cowork's own connector: MCP over Streamable HTTP, with no sign-in. */
@@ -100,42 +147,81 @@ export async function POST(request: Request) {
   try {
     message = await request.json();
   } catch {
-    return error(null, -32700, "Parse error", 400);
+    console.log("[mcp]", "POST", { method: "(unreadable)", accept: acceptOf(request) });
+    return reply(request, fail(null, -32700, "Parse error"), marksOf(request), 400);
   }
-  if (Array.isArray(message)) return error(null, -32600, "Batches are not supported", 400);
-  if (!message || typeof message !== "object") return error(null, -32600, "Invalid Request", 400);
+
+  const batch = Array.isArray(message);
+  const items: unknown[] = Array.isArray(message) ? message : [message];
+  const first = items[0] as { method?: unknown } | undefined;
+  console.log("[mcp]", "POST", {
+    method: batch ? "(batch)" : typeof first?.method === "string" ? first.method : "(none)",
+    id: batch ? null : ((first as { id?: unknown } | undefined)?.id ?? null),
+    accept: acceptOf(request),
+    proto: request.headers.get("mcp-protocol-version") ?? "",
+    hasSession: Boolean(request.headers.get("mcp-session-id")),
+  });
+
+  if (batch && items.length === 0) return reply(request, fail(null, -32600, "Invalid Request"), marksOf(request), 400);
+
+  const marks = marksOf(request);
+  const answers: Rpc[] = [];
+  let status = 200;
+  for (const item of items) {
+    const answer = await handle(request, item, marks);
+    if (answer.rpc) answers.push(answer.rpc);
+    if (answer.status) status = answer.status;
+  }
+
+  // Only notifications and replies: nothing to send back.
+  if (answers.length === 0) return empty(202);
+  return reply(request, batch ? answers : answers[0], marks, batch ? 200 : status);
+}
+
+async function handle(request: Request, message: unknown, marks: Marks): Promise<{ rpc?: Rpc; status?: number }> {
+  if (!message || typeof message !== "object" || Array.isArray(message)) return { rpc: fail(null, -32600, "Invalid Request"), status: 400 };
   const { id, method, params } = message as { id?: unknown; method?: unknown; params?: Record<string, unknown> };
   const rid: Id = typeof id === "string" || typeof id === "number" ? id : null;
-  if (typeof method !== "string") return error(rid, -32600, "Invalid Request", 400);
+  if (typeof method !== "string") return { rpc: fail(rid, -32600, "Invalid Request"), status: 400 };
 
   // A notification or a reply from the client gets no answer.
-  if (id === undefined || method.startsWith("notifications/")) return new NextResponse(null, { status: 202, headers: CORS });
+  if (id === undefined || method.startsWith("notifications/")) return {};
 
   switch (method) {
     case "initialize": {
       const asked = typeof params?.protocolVersion === "string" ? params.protocolVersion : "";
-      return ok(rid, {
-        protocolVersion: PROTOCOLS.includes(asked) ? asked : "2025-06-18",
-        capabilities: { tools: { listChanged: false } },
-        serverInfo: { ...SERVER, title: "Shutter" },
-        instructions:
-          "Tools for a small shop owner in India who wants to post a short video every day. Ask what the shop sells if you don't know, then use get_daily_doubt, generate_weekly_reel_plan or get_shutter_link.",
-      });
+      marks.protocol = PROTOCOLS.includes(asked) ? asked : DEFAULT_PROTOCOL;
+      marks.session = crypto.randomUUID();
+      return {
+        rpc: ok(rid, {
+          protocolVersion: marks.protocol,
+          capabilities: { tools: { listChanged: false } },
+          serverInfo: { ...SERVER, title: "Shutter" },
+          instructions:
+            "Tools for a small shop owner in India who wants to post a short video every day. Ask what the shop sells if you don't know, then use get_daily_doubt, generate_weekly_reel_plan or get_shutter_link.",
+        }),
+      };
     }
     case "ping":
-      return ok(rid, {});
+      return { rpc: ok(rid, {}) };
     case "tools/list":
-      return ok(rid, { tools: TOOLS });
+      return { rpc: ok(rid, { tools: TOOLS }) };
     case "tools/call":
-      return callTool(request, rid, params);
+      return { rpc: await callTool(request, rid, params) };
+    case "resources/list":
+      return { rpc: ok(rid, { resources: [] }) };
+    case "resources/templates/list":
+      return { rpc: ok(rid, { resourceTemplates: [] }) };
+    case "prompts/list":
+      return { rpc: ok(rid, { prompts: [] }) };
     default:
-      return error(rid, -32601, `Method not found: ${method}`);
+      return { rpc: fail(rid, -32601, `Method not found: ${method}`) };
   }
 }
 
-async function callTool(request: Request, id: Id, params: Record<string, unknown> | undefined) {
+async function callTool(request: Request, id: Id, params: Record<string, unknown> | undefined): Promise<Rpc> {
   const name = typeof params?.name === "string" ? params.name : "";
-  if (!TOOLS.some((tool) => tool.name === name)) return error(id, -32602, `Unknown tool: ${name || "(none)"}`);
+  if (!TOOLS.some((tool) => tool.name === name)) return fail(id, -32602, `Unknown tool: ${name || "(none)"}`);
   const shop = readShop(params?.arguments);
   if (!shop) return toolError(id, "Tell me what the shop sells, in a few words (\"sells\").");
 
