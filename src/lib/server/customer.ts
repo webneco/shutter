@@ -8,7 +8,7 @@ import type { TalkState } from "./state";
 
 /** The owner answers this many times, then the customer gives in. */
 export const ANSWERS = 2;
-const MAX_LINE = 130;
+const MAX_LINE = 110;
 
 const PACE: Record<Mood, number> = {
   doubt: 1,
@@ -81,7 +81,9 @@ export function flaw(line: string, base: Pick<Base, "language">, said: string): 
 
 const tidy = (line: string) => line.replace(/["“”„«»]/g, "").replace(/\s+/g, " ").trim();
 
-const MAX_ASKS = 6;
+const MAX_ASKS = 8;
+/** After this many tries the model answers without thinking first, which never runs long. */
+const THOUGHTFUL_ASKS = 3;
 const IMPATIENT_MS = 1200;
 
 /**
@@ -89,7 +91,7 @@ const IMPATIENT_MS = 1200;
  * A bad answer is replaced straight away, and a slow one gets company. A model that keeps failing
  * ends as an error, never as a bad line.
  */
-export function insist<T, R>(ask: () => Promise<T>, pick: (value: T) => R | null): Promise<R> {
+export function insist<T, R>(ask: (reason: boolean) => Promise<T>, pick: (value: T) => R | null): Promise<R> {
   return new Promise((resolve, reject) => {
     let asked = 0;
     let waiting = 0;
@@ -101,10 +103,11 @@ export function insist<T, R>(ask: () => Promise<T>, pick: (value: T) => R | null
     };
     const once = async () => {
       if (settled || asked >= MAX_ASKS) return;
+      const reason = asked < THOUGHTFUL_ASKS;
       asked++;
       waiting++;
       try {
-        const picked = pick(await ask());
+        const picked = pick(await ask(reason));
         if (picked === null) throw new SarvamError("think", 502);
         if (!settled) settle(() => resolve(picked));
       } catch (error) {
@@ -162,8 +165,9 @@ const ANGLES = [
 export async function openingLine(base: Base): Promise<CustomerLine> {
   const angle = ANGLES[Math.floor(Math.random() * ANGLES.length)]!;
   const draft = await insist(
-    () =>
+    (reason) =>
       think({
+        reason,
         name: "opening",
         schema: Openings,
         temperature: 0.9,
@@ -199,8 +203,9 @@ function reacts(state: TalkState, answer: string, said: string) {
 export async function doubtAgain(state: TalkState, answer: string): Promise<CustomerLine> {
   const said = conversation(state, answer);
   const draft = await insist(
-    () =>
+    (reason) =>
       think({
+        reason,
         name: "come_back",
         schema: Replies,
         temperature: 0.9,
@@ -222,8 +227,9 @@ ${flavour(state.language, FLAVOUR.again)}`,
 export async function giveIn(state: TalkState, answer: string): Promise<CustomerLine> {
   const said = conversation(state, answer);
   const draft = await insist(
-    () =>
+    (reason) =>
       think({
+        reason,
         name: "give_in",
         schema: Replies,
         temperature: 0.9,
@@ -247,8 +253,9 @@ export async function writePost(state: TalkState): Promise<Post> {
   const said = [goods(state.sells), ...state.turns.flatMap((t) => [`Customer: ${t.asked}`, `Shopkeeper: ${t.answered}`])].join("\n");
   const { name } = languageOf(state.language);
   const post = await insist(
-    () =>
+    (reason) =>
       think({
+        reason,
         name: "post",
         schema: PostShape,
         temperature: 0.4,

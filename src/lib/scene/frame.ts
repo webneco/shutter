@@ -104,11 +104,17 @@ export function drawSign(ctx: Ctx, text: string, fonts: Fonts, y = 150): number 
 
 export function drawCaption(ctx: Ctx, caption: Caption, within: number, by: "customer" | "owner", fonts: Fonts, y: number) {
   const owner = by === "owner";
-  ctx.font = `800 82px ${fonts.text}`;
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  const lines = wrap(ctx, caption.words.map((w) => w.text), 800);
-  const height = 122;
+  // A whole long line, shown while the owner answers, gets smaller letters so it stays off her face.
+  let size = 88;
+  let lines: string[][];
+  do {
+    size -= 6;
+    ctx.font = `800 ${size}px ${fonts.text}`;
+    lines = wrap(ctx, caption.words.map((w) => w.text), 800);
+  } while (lines.length * size > 250 && size > 52);
+  const height = Math.round(size * 1.49);
   const pop = Math.min(1, (within - caption.start) / 0.14);
   const top = y + (1 - pop) * 24;
   let index = 0;

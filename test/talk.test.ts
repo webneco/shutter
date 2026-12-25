@@ -43,7 +43,12 @@ describe("asking for a good line", () => {
     await expect(insist(async () => ++asked, (n) => (n === 4 ? n : null))).resolves.toBe(4);
     asked = 0;
     await expect(insist(async () => ++asked, () => null)).rejects.toBeInstanceOf(SarvamError);
-    expect(asked).toBe(6);
+    expect(asked).toBe(8);
+  });
+  it("stops thinking first when tries run low", async () => {
+    const reasons: boolean[] = [];
+    await insist(async (reason) => reasons.push(reason), (n) => (n === 5 ? n : null));
+    expect(reasons).toEqual([true, true, true, false, false]);
   });
   it("passes on a missing key without asking again", async () => {
     let asked = 0;
