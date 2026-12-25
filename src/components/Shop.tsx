@@ -58,6 +58,7 @@ export function Shop() {
   /** What the rate card photo holds. */
   const [items, setItems] = useState<Item[]>([]);
   const [reading, setReading] = useState(false);
+  const [hasCard, setHasCard] = useState(false);
   const [saying, setSaying] = useState<"" | "on" | "wait">("");
   const [language, setLanguage] = useState<Language>("hi-IN");
   const [problem, setProblem] = useState("");
@@ -190,6 +191,7 @@ export function Shop() {
     try {
       const found = await readCard(await shrink(file));
       setItems(found);
+      setHasCard(true);
       choose(found[0]!);
     } catch (error) {
       if (error instanceof TalkError) say(error.problem);
@@ -499,8 +501,8 @@ export function Shop() {
               ))}
             </div>
             <label className={styles.card} aria-busy={reading}>
-              {reading ? t.cardReading : items.length > 0 ? t.cardAgain : t.card}
-              {!reading && <small>{items.length > 0 ? t.cardPick : t.cardWhy}</small>}
+              {reading ? t.cardReading : hasCard ? t.cardAgain : t.card}
+              {!reading && <small>{hasCard ? t.cardPick : t.cardWhy}</small>}
               <input
                 type="file"
                 accept="image/*"
