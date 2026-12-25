@@ -369,8 +369,9 @@ function inEnglish(state: TalkState, talk: Said[]): Promise<string[]> {
         limit: 3000,
         system: `You write English subtitles for a short video of a customer and a shopkeeper talking in ${name} at a shop counter in India. The talk was written down by a machine, so a word may be misspelt or misheard: go by what the whole talk makes clear.
 Fill "subtitle1" to "subtitle${talk.length}", one for each numbered line of the talk, even when two lines say the same. For each:
-- "means": the sense of the line in plain English, read with the lines before it, in the speaker's own voice ("I", "you").
-- "english": the English subtitle that says it, the way people talk at a counter. Never copy the ${name} words.
+- "means": the sense of the line, in plain English words, read with the lines before it. Say it as the speaker would, with "I" and "you".
+- "english": the English subtitle that says it, the way people talk at a counter. Always English, in Latin letters. Never copy the ${name} words.
+For example "अच्छा, और फट गया तो?" has "means": "And what will you do if it tears?" and "english": "Alright, and what if it tears?"
 
 Rules for "english":
 - Say exactly what the ${name} line says, no more and no less. Keep a doubt a doubt and a joke a joke. Keep every number and promise as it is, a word as a word and a digit as a digit.
@@ -383,6 +384,7 @@ Rules for "english":
         user: [
           goods(state),
           ...talk.map(({ by, line }, i) => `${i + 1}. ${by === "owner" ? "Shopkeeper" : "Customer"}: ${line}`),
+          "Now write the subtitles, all of them in English.",
         ].join("\n"),
       }),
     (slots) => {
