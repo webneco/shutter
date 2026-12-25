@@ -280,7 +280,7 @@ export async function writePost(state: TalkState): Promise<Post> {
   return post;
 }
 
-const Meant = z.object({ means: z.string(), line: z.string() });
+const Meant = z.object({ means: z.string(), english: z.string() });
 
 type Said = { by: Who | "owner"; line: string };
 
@@ -313,15 +313,15 @@ function inEnglish(state: TalkState, talk: Said[]): Promise<string[]> {
         reason,
         name: "subtitles",
         // One named slot per line, because a list comes back a line short when two lines sound alike.
-        schema: z.object(Object.fromEntries(talk.map((_, i) => [`line${i + 1}`, Meant]))),
+        schema: z.object(Object.fromEntries(talk.map((_, i) => [`subtitle${i + 1}`, Meant]))),
         temperature: 0.3,
         limit: 3000,
         system: `You write English subtitles for a short video of a customer and a shopkeeper talking in ${name} at a shop counter in India. The talk was written down by a machine, so a word may be misspelt or misheard: go by what the whole talk makes clear.
-Fill "line1" to "line${talk.length}", one for each numbered line of the talk, even when two lines say the same. For each:
-- "means": what the speaker means here, read with the lines before it, in a few plain words.
-- "line": the English subtitle that says it, the way people talk at a counter.
+Fill "subtitle1" to "subtitle${talk.length}", one for each numbered line of the talk, even when two lines say the same. For each:
+- "means": what the speaker means here, read with the lines before it, in a few plain English words.
+- "english": the English subtitle that says it, the way people talk at a counter. Never copy the ${name} words.
 
-Rules for "line":
+Rules for "english":
 - Say exactly what the ${name} line says, no more and no less. Keep a doubt a doubt and a joke a joke. Keep every number and promise as it is, a word as a word and a digit as a digit.
 - Short enough to read while the line is spoken.
 - "उधर वाला" and the like is the shopkeeper over there, at another shop.
@@ -334,7 +334,7 @@ Rules for "line":
         ].join("\n"),
       }),
     (slots) => {
-      const clean = talk.map((_, i) => tidy(slots[`line${i + 1}`]!.line));
+      const clean = talk.map((_, i) => tidy(slots[`subtitle${i + 1}`]!.english));
       const reasons = clean.flatMap((line, i) => {
         if (line.length > talk[i]!.line.length * 2 + 30) return "long";
         if (!inOwnScript(line, "en-IN")) return "script";
