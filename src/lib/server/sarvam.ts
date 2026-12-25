@@ -5,7 +5,7 @@ import type { Who } from "@/lib/types";
 
 const baseUrl = () => process.env.SARVAM_BASE_URL || "https://api.sarvam.ai";
 
-type Step = "hear" | "think" | "speak" | "translate" | "read";
+type Step = "hear" | "think" | "speak" | "translate" | "read" | "judge" | "dictate";
 
 export class SarvamError extends Error {
   constructor(
@@ -236,4 +236,70 @@ export async function readCard(photo: Blob): Promise<z.infer<typeof CardRead>> {
   const done = await call("read", `/doc-ai/v1/job/${job.job_id}/results`, () => ({}), 10_000);
   console.info("card read", `${Math.round(performance.now() - began)}ms`);
   return parse("read", z.object({ result: CardRead }), done).result;
+}
+
+const Answers = z.object({ answers: z.record(z.string(), z.object({ noul: z.number() })) });
+
+/** Prism: how likely "yes" is for each question about one situation, 0 to 1. It writes nothing, so it is quick. */
+export async function judge(state: unknown, questions: Record<string, { ask: string; yes: string; no: string }>, timeoutMs: number) {
+  const data = await call(
+    "judge",
+    "/v2/systemone",
+    () =>
+      postJson({
+        model: "sarvam-prism",
+        state,
+        questions: Object.fromEntries(
+          Object.entries(questions).map(([id, { ask, yes, no }]) => [
+            id,
+            { type: "noul", instructions: ask, criteria: { true: yes, false: no } },
+          ]),
+        ),
+      }),
+    timeoutMs,
+  );
+  const { answers } = parse("judge", Answers, data);
+  return Object.fromEntries(Object.keys(questions).map((id) => [id, answers[id]?.noul ?? 0]));
+}
+
+const Dictation = z.object({
+  text: z.string(),
+  language_code: z.string().nullish(),
+  output: z.object({ text: z.string().nullish(), degraded: z.unknown().optional() }).nullish(),
+});
+const Goods = z.object({
+  name: z.string().nullish(),
+  price: z.union([z.string(), z.number()]).nullish(),
+});
+
+const GOODS_RULES = `The speaker is a shopkeeper in India saying what they sell, and sometimes its price. Return only one JSON object with exactly these keys, and no other text.
+"name": string | null, only the name of the goods, 1 to 6 words, in the speaker's own language and script. Leave out "I sell", "my shop has" and the price. null if no goods were named.
+"price": number | null, the price in rupees in digits ("साढ़े चार सौ" is 450). null if no price was said. Never guess one.`;
+
+/** Dictate: a few spoken words about the goods, tidied into a name and a price. */
+export async function dictate(audio: Blob): Promise<{ goods: z.infer<typeof Goods>; language: string | null }> {
+  const data = await call(
+    "dictate",
+    "/v2/dictate",
+    () => {
+      const form = new FormData();
+      form.set("file", audio, "goods.wav");
+      form.set("language_code", "auto");
+      form.set("mode", "transcribe");
+      form.set("output_rules", GOODS_RULES);
+      return { method: "POST", body: form };
+    },
+    15_000,
+  );
+  const { text, output, language_code } = parse("dictate", Dictation, data);
+  const language = language_code ?? null;
+  try {
+    const goods = Goods.parse(JSON.parse((output?.text ?? "").replace(/^[^{]*|[^}]*$/g, "")));
+    return { goods, language };
+  } catch {
+    // Without the tidy form, a few plain words are still a name. A whole sentence is not.
+    console.warn("dictate off the form", output?.degraded ? "degraded" : "text");
+    if (text.trim() && text.trim().split(/\s+/).length <= 5) return { goods: { name: text.replace(/[.।,!?]/g, "") }, language };
+    throw new SarvamError("dictate", 422);
+  }
 }

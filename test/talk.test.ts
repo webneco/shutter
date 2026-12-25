@@ -5,8 +5,8 @@ import { newNumbers, wasSaid } from "../src/lib/grounding";
 import { captions, evenRows, guessWords, layOut, loudness, momentAt, RATE, timeWords, type Spoken } from "../src/lib/scene/timeline";
 import { level, trim } from "../src/lib/sound";
 import { act } from "../src/lib/server/acting";
-import { insist, subtitles } from "../src/lib/server/customer";
-import { SarvamError } from "../src/lib/server/sarvam";
+import { insist, openingLine, subtitles } from "../src/lib/server/customer";
+import { SarvamError, dictate } from "../src/lib/server/sarvam";
 import { open, seal, type TalkState } from "../src/lib/server/state";
 
 const answer = "नहीं मैडम, काली पड़े तो मुफ़्त में पॉलिश कर दूँगा।";
@@ -125,6 +125,45 @@ describe("the second language", () => {
     expect(sent.every((b) => b.source_language_code === "en-IN" && b.output_script === "fully-native")).toBe(true);
     // Nobody asked the owner whether they are a man or a woman.
     expect(sent.map((b) => b.speaker_gender)).toEqual(["Female", undefined, "Female", undefined, "Female"]);
+  });
+});
+
+describe("the line she speaks", () => {
+  const drafts = ["भैया, डर है ये सिलाई मज़बूत तो नहीं?", "भैया, एक धुलाई में सिकुड़ तो नहीं जाएगी?"];
+  const base = { sells: "सूती कुर्ती", language: "hi-IN", who: "aunty" } as const;
+  const reply = (judged: () => Response) =>
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (url.endsWith("/v2/systemone")) return judged();
+      if (url.endsWith("/text-to-speech")) return Response.json({ audios: ["AAAA"] });
+      if (url.endsWith("/speech-to-text")) return Response.json({ transcript: "" });
+      const lines = drafts.map((line) => ({ complaint: "", line, mood: "doubt" }));
+      return Response.json({ choices: [{ message: { content: JSON.stringify({ lines }) } }] });
+    });
+
+  it("is the draft judged most like a real customer's", async () => {
+    const noul = (n: number) => ({ type: "noul", noul: n });
+    reply(() => Response.json({ answers: { sense0: noul(0.1), real0: noul(0.9), sense1: noul(0.9), real1: noul(0.8) } }));
+    expect((await openingLine(base)).text).toBe(drafts[1]);
+  });
+  it("is still spoken when the judge is away", async () => {
+    reply(() => new Response("{}", { status: 500 }));
+    expect((await openingLine(base)).text).toBe(drafts[0]);
+  });
+});
+
+describe("saying what you sell", () => {
+  const hear = (body: object) => vi.stubGlobal("fetch", async () => Response.json({ language_code: "hi-IN", ...body }));
+  const clip = new Blob(["x"]);
+
+  it("takes the name and price from the tidy form", async () => {
+    hear({ text: "कुर्ती बेचता हूँ", output: { text: '```json\n{"name": "सूती कुर्ती", "price": 450}\n```' } });
+    expect(await dictate(clip)).toEqual({ goods: { name: "सूती कुर्ती", price: 450 }, language: "hi-IN" });
+  });
+  it("falls back to a few plain words, never to a whole sentence", async () => {
+    hear({ text: "सूती कुर्ती।", output: null });
+    expect((await dictate(clip)).goods).toEqual({ name: "सूती कुर्ती" });
+    hear({ text: "अरे भाई ये फ़ोन कहाँ से चालू होता है", output: null });
+    await expect(dictate(clip)).rejects.toThrow("422");
   });
 });
 

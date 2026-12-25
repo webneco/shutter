@@ -9,7 +9,7 @@ import type { Video } from "@/lib/scene/export";
 import type { Fonts } from "@/lib/scene/frame";
 import { LiveShop } from "@/lib/scene/live";
 import { RATE, guessWords, layOut, timeWords, type Film, type Spoken } from "@/lib/scene/timeline";
-import { TalkError, askForPost, askForSubtitles, callCustomer, readCard, sendAnswer } from "@/lib/talk";
+import { TalkError, askForPost, askForSubtitles, callCustomer, readCard, sayGoods, sendAnswer } from "@/lib/talk";
 import type { CustomerLine, Post, Who } from "@/lib/types";
 import { PROBLEMS, WORDS, type Tongue } from "@/lib/words";
 import styles from "./Shop.module.css";
@@ -21,6 +21,9 @@ const WHO: Who = "aunty";
 const otherLanguage = (spoken: Language): Language => (spoken === "en-IN" ? "hi-IN" : "en-IN");
 
 const nameOf = (l: (typeof LANGUAGES)[number]) => (l.native === l.name ? l.name : `${l.native} (${l.name})`);
+
+/** Naming the goods takes a few seconds. */
+const MAX_SAY_MS = 9000;
 
 type Phase = "shut" | "coming" | "asking" | "turn" | "recording" | "thinking" | "film";
 
@@ -55,6 +58,7 @@ export function Shop() {
   /** What the rate card photo holds. */
   const [items, setItems] = useState<Item[]>([]);
   const [reading, setReading] = useState(false);
+  const [saying, setSaying] = useState<"" | "on" | "wait">("");
   const [language, setLanguage] = useState<Language>("hi-IN");
   const [problem, setProblem] = useState("");
   const [lines, setLines] = useState<Spoken[]>([]);
@@ -81,6 +85,7 @@ export function Shop() {
   /** Changes when the shop closes, so late replies from the old talk are dropped. */
   const visit = useRef(0);
   const finish = useRef<() => void>(() => {});
+  const finishSay = useRef<() => void>(() => {});
 
   const t = WORDS[tongue];
   const say = useCallback((key: keyof (typeof PROBLEMS)["en"]) => setProblem(PROBLEMS[tongue][key]), [tongue]);
@@ -143,6 +148,41 @@ export function Shop() {
     setSells(item.name);
     setPrice(item.price);
   }
+
+  async function startSaying() {
+    setProblem("");
+    audioContext();
+    try {
+      await mic.current!.start();
+      setSaying("on");
+    } catch (error) {
+      explain(error);
+    }
+  }
+
+  async function finishSaying() {
+    setSaying("wait");
+    try {
+      const samples = await openAnswer(await mic.current!.stop());
+      const { item, language: spoken } = await sayGoods(await toWav(samples));
+      setItems((old) => [item, ...old.filter((o) => o.name !== item.name)].slice(0, 12));
+      choose(item);
+      if (spoken) setLanguage(spoken);
+    } catch (error) {
+      explain(error);
+    } finally {
+      mic.current?.release();
+      setSaying("");
+    }
+  }
+  useEffect(() => {
+    finishSay.current = finishSaying;
+  });
+  useEffect(() => {
+    if (saying !== "on") return;
+    const stop = setTimeout(() => finishSay.current(), MAX_SAY_MS);
+    return () => clearTimeout(stop);
+  }, [saying]);
 
   async function openCard(file: File | undefined) {
     if (!file || reading) return;
@@ -435,11 +475,22 @@ export function Shop() {
             }}
           >
             <label htmlFor="sells">{t.sells}</label>
-            <input id="sells" value={sells} maxLength={60} placeholder={t.sellsHint} autoComplete="off" onChange={(e) => {
-                setSells(e.target.value);
-                setPrice("");
-              }}
-            />
+            <div className={styles.goods}>
+              <input
+                id="sells"
+                value={sells}
+                maxLength={60}
+                placeholder={saying === "on" ? t.sayHelp : t.sellsHint}
+                autoComplete="off"
+                onChange={(e) => {
+                  setSells(e.target.value);
+                  setPrice("");
+                }}
+              />
+              <button type="button" data-on={saying === "on"} disabled={saying === "wait" || reading} onClick={saying === "on" ? finishSaying : startSaying}>
+                {saying === "on" ? t.sayDone : saying === "wait" ? t.sayWait : t.say}
+              </button>
+            </div>
             <div className={styles.examples}>
               {(items.length > 0 ? items : t.examples.map((name) => ({ name, price: "" }))).map((item) => (
                 <button key={item.name} type="button" aria-pressed={sells === item.name} onClick={() => choose(item)}>
@@ -469,7 +520,7 @@ export function Shop() {
                 </option>
               ))}
             </select>
-            <button className={styles.main} disabled={reading}>{t.open}</button>
+            <button className={styles.main} disabled={reading || saying !== ""}>{t.open}</button>
             <p role="alert" className={styles.problem}>{problem}</p>
           </form>
           <p className={styles.small}>{t.noFace}</p>

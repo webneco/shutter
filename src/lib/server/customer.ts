@@ -3,7 +3,7 @@ import { newNumbers, wasSaid } from "@/lib/grounding";
 import { inOwnScript, languageOf, voiceFor, type Language } from "@/lib/languages";
 import { MOODS, type CustomerLine, type Mood, type Post, type Who } from "@/lib/types";
 import { act } from "./acting";
-import { SarvamError, hear, speak, think, translate } from "./sarvam";
+import { SarvamError, hear, judge, speak, think, translate } from "./sarvam";
 import type { TalkState } from "./state";
 
 /** The owner answers this many times, then the customer gives in. */
@@ -24,7 +24,6 @@ const Openings = z.object({
 const Replies = z.object({
   lines: z.array(z.object({ heard: z.string(), line: z.string(), mood: z.enum(MOODS) })),
 });
-const Look = z.object({ drafts: z.array(z.object({ says: z.string(), fault: z.string() })), best: z.number().int() });
 const PostShape = z.object({ hook: z.string(), caption: z.string() });
 
 type Base = Pick<TalkState, "sells" | "price" | "language" | "who">;
@@ -141,47 +140,51 @@ function usable(drafts: Draft[], ok: (draft: Draft) => string | null): Draft[] |
   return null;
 }
 
-/** The owner is waiting, so a slow second look is skipped. */
-const LOOK_MS = 3000;
+/** The owner is waiting, so a slow judge is not waited for. */
+const JUDGE_MS = 2500;
+/** Drafts this close to the best one are as good, so any of them will do. */
+const CLOSE = 0.85;
 
 /**
- * Rules can't tell a line that makes no sense from a good one, so the drafts get a second look
- * and the one that sounds most like a real customer is spoken. With `vary`, any draft without a
- * fault will do, so two talks about the same goods differ.
+ * Rules can't tell a line that makes no sense from a good one, so Prism weighs every draft and a
+ * line most like a real customer's is spoken. With `vary`, any draft close to the top will do, so
+ * two talks about the same goods differ.
  */
 async function best(base: Base, drafts: Draft[], talk: string, vary = false): Promise<Draft> {
   if (drafts.length === 1) return drafts[0]!;
   const { name } = languageOf(base.language);
-  const look = think({
-    name: "second_look",
-    // Writing down what each draft says is all the thinking it needs.
-    reason: false,
-    schema: Look,
-    temperature: 0,
-    system: `You have listened to people haggle at shop counters in India all your life, and ${name} is your mother tongue. Below is a talk at a counter and ${drafts.length} drafts of what the customer, ${base.who === "aunty" ? "a woman" : "a man"}, says next. One of them will be spoken aloud in a video.
-
-Look at each draft in order, in "drafts":
-- "says": what it literally says, in short, plain English, mistakes included.
-- "fault": what is wrong with it, in a few English words, or "none".
-A draft is wrong when:
-- it makes no sense, or fears something that is good ("I am afraid the stitching is strong")
-- that trouble does not happen with these goods, like rust on silver or bitter sweets
-- it runs two unrelated thoughts together, or a sentence is left hanging
-- people don't talk like that: translated from English, stiff, wrong grammar, or the wrong gender on the customer's own verbs
-- it says that these goods have a defect, or that the customer bought here before
-- it misreads what the shopkeeper just said, or asks what he has already answered
-Then give "best": the number of the draft with no fault that people would enjoy most, short and sharp. If all have faults, the one that does the least harm.`,
-    user: `${talk}\n\nDrafts:\n${drafts.map(({ line }, i) => `${i + 1}. ${line}`).join("\n")}`,
-  }).then(
-    (seen) => {
-      const clean = drafts.filter((_, i) => seen.drafts[i]?.fault.trim().toLowerCase().replace(/\W/g, "") === "none");
-      console.info("second look", `${clean.length} of ${drafts.length} clean`);
-      return vary && clean.length > 0 ? clean[Math.floor(Math.random() * clean.length)] : drafts[seen.best - 1];
-    },
-    () => undefined,
+  const asked = Object.fromEntries(
+    drafts.flatMap((_, i) => {
+      const it = `draft ${i + 1}`;
+      return [
+        [
+          `sense${i}`,
+          {
+            ask: `Does ${it} make sense as what this customer says next about these goods?`,
+            yes: "One clear thought. The trouble she fears really happens with these goods, and it fits what the shopkeeper just said",
+            no: "Confused or contradictory, fears something that is good, names a trouble these goods don't have, joins unrelated thoughts, or misreads the shopkeeper",
+          },
+        ],
+        [
+          `real${i}`,
+          {
+            ask: `Is ${it} how a ${base.who === "aunty" ? "woman" : "man"} really talks at a shop counter in ${name}?`,
+            yes: "Natural, short street speech with correct grammar",
+            no: "Stiff, translated from English, broken grammar, or the wrong gender on the customer's own verbs",
+          },
+        ],
+      ];
+    }),
   );
-  const late = new Promise<undefined>((r) => setTimeout(r, LOOK_MS, undefined));
-  return (await Promise.race([look, late])) ?? drafts[0]!;
+  try {
+    const said = await judge({ talk, drafts: Object.fromEntries(drafts.map(({ line }, i) => [`draft ${i + 1}`, line])) }, asked, JUDGE_MS);
+    const weighed = drafts.map((draft, i) => ({ draft, weight: said[`sense${i}`]! * said[`real${i}`]! })).sort((a, b) => b.weight - a.weight);
+    console.info("judged", weighed.map(({ weight }) => weight.toFixed(2)).join(" "));
+    const top = weighed.filter(({ weight }) => weight >= weighed[0]!.weight * CLOSE);
+    return (vary ? top[Math.floor(Math.random() * top.length)]! : weighed[0]!).draft;
+  } catch {
+    return drafts[0]!;
+  }
 }
 
 async function voiced(base: Base, draft: Draft): Promise<CustomerLine> {

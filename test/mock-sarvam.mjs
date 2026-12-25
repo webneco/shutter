@@ -49,6 +49,15 @@ const routes = {
   "/v2/chat/completions": (body) => ({
     choices: [{ message: { content: JSON.stringify(REPLIES[JSON.parse(body).response_format.json_schema.name]) } }],
   }),
+  "/v2/systemone": (body) => ({
+    model: "sarvam-prism",
+    answers: Object.fromEntries(Object.keys(JSON.parse(body).questions).map((id) => [id, { type: "noul", noul: 0.9 }])),
+  }),
+  "/v2/dictate": () => ({
+    text: "मैं चांदी की पायल बेचता हूँ, बारह सौ की",
+    language_code: "hi-IN",
+    output: { text: '{"name": "चांदी की पायल", "price": 1200}', degraded: null },
+  }),
   "/translate": (body) => ({ translated_text: `[${JSON.parse(body).target_language_code}] ${JSON.parse(body).input}`, source_language_code: "en-IN" }),
   "/text-to-speech": () => ({ audios: [wav(2.6, 230).toString("base64")] }),
 };

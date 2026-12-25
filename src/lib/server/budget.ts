@@ -6,7 +6,7 @@ import { getCache } from "@vercel/functions";
  * limit as close, not exact.
  */
 /** Reading a rate card costs more than a whole talk, and one card serves many talks. */
-const PER_TALK = { talk: 1, answer: 3, card: 0.25 } as const;
+const PER_TALK = { talk: 1, answer: 3, card: 0.25, say: 1 } as const;
 
 export function dailyLimit(step: keyof typeof PER_TALK): number {
   const talks = Number(process.env.DAILY_TALKS);
