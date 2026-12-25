@@ -89,7 +89,7 @@ describe("the second language", () => {
         sent.push(body);
         return Response.json({ translated_text: "Draft" });
       }
-      return Response.json({ choices: [{ message: { content: JSON.stringify({ lines: checked.shift() ?? good }) } }] });
+      return Response.json({ choices: [{ message: { content: JSON.stringify({ lines: (checked.shift() ?? good).map((line) => ({ means: "", line })) }) } }] });
     });
   });
 

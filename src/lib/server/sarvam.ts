@@ -91,6 +91,8 @@ export async function think<T>(options: {
   temperature?: number;
   /** Off for a plain, quick answer. */
   reason?: boolean;
+  /** Room for longer answers. */
+  limit?: number;
 }): Promise<T> {
   const data = await call(
     "think",
@@ -106,7 +108,7 @@ export async function think<T>(options: {
         // The owner is waiting with the phone in hand, so the customer answers without a long think.
         reasoning_effort: options.reason === false ? null : "low",
         // Now and then a thought runs on until this limit and leaves no answer. A tight limit ends it sooner.
-        max_tokens: 1200,
+        max_tokens: options.limit ?? 1200,
         response_format: {
           type: "json_schema",
           json_schema: { name: options.name, strict: true, schema: z.toJSONSchema(options.schema) },

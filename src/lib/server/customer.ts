@@ -80,7 +80,9 @@ export function flaw(line: string, base: Pick<Base, "language">, said: string): 
   return null;
 }
 
-const tidy = (line: string) => line.replace(/["“”„«»]/g, "").replace(/\s+/g, " ").trim();
+/** "उदर वाले" is a slip the model makes for "उधर वाले", and it turns the other shop into a belly. */
+const tidy = (line: string) =>
+  line.replace(/["“”„«»]/g, "").replace(/उदर(?= वाल)/g, "उधर").replace(/\s+/g, " ").trim();
 
 const MAX_ASKS = 8;
 /** After this many tries the model answers without thinking first, which never runs long. */
@@ -278,7 +280,7 @@ export async function writePost(state: TalkState): Promise<Post> {
   return post;
 }
 
-const Translated = z.object({ lines: z.array(z.string()) });
+const Translated = z.object({ lines: z.array(z.object({ means: z.string(), line: z.string() })) });
 
 /**
  * The whole talk in another language, line by line in the order it was spoken.
@@ -305,18 +307,24 @@ export async function subtitles(state: TalkState, to: Language): Promise<string[
         reason,
         name: "subtitles",
         schema: Translated,
-        temperature: 0.2,
-        system: `You check ${name} subtitles for a short video of a customer and a shopkeeper talking in ${from} at a shop counter in India. A translator saw each line alone, without the talk, so some drafts have the wrong meaning, the wrong person or a clumsy word.
-Give "lines": the ${talk.length} final ${name} subtitles, one per line of the talk, in the same order.
+        temperature: 0.3,
+        limit: 3000,
+        system: `You write ${name} subtitles for a short video of a customer and a shopkeeper talking in ${from} at a shop counter in India. You get the talk with a machine draft for each line. The machine saw each line alone, so drafts often have the wrong meaning, the wrong person or a clumsy word. Expect mistakes in them.
+Give "lines", one per line of the talk, ${talk.length} in all, in the same order. For each:
+- "means": what the speaker means here, read with the lines before it, in a few plain English words.
+- "line": the ${name} subtitle that says it, the way people talk at a counter.
+
+Rules for "line":
 - Say exactly what the ${from} line says, no more and no less. Keep a doubt a doubt and a joke a joke. Keep every number and promise as it is.
 - Plain, everyday ${name}${to === "en-IN" ? "" : " in its own script"}, short enough to read while the line is spoken.
-- Keep a draft that is already right. Where the ${from} itself was misheard, go by what the talk makes clear.
+- Use the words of the draft only where they fit the meaning. Where the ${from} has a slip of spelling or hearing, go by what the talk makes clear ("उधर वाला" is the shopkeeper over there, at another shop).
+- "भैया", "दादा" and the like are how one calls a shopkeeper, not family. Leave them out or use the everyday word for it.
 - If a line does not show whether the shopkeeper is a man or a woman, do not add it.
 - No notes, brackets, quotation marks or emoji.`,
         user: `${goods(state.sells)}\n${talk.map(({ by, line }, i) => `${i + 1}. ${by}: ${line}\n   Draft: ${drafts[i]}`).join("\n")}`,
       }),
     ({ lines }) => {
-      const clean = lines.map(tidy);
+      const clean = lines.map((l) => tidy(l.line));
       const good =
         clean.length === talk.length &&
         clean.every(
