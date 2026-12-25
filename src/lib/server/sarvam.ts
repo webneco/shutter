@@ -155,3 +155,32 @@ export async function speak(text: string, language: BriefLanguage): Promise<Uint
   );
   return Uint8Array.from(Buffer.from(parse("speak", Speech, data).audios[0]!, "base64"));
 }
+
+/** Bulbul as one named character, with more feeling than the default and MP3 for quick phones. */
+export async function speakAs(options: {
+  text: string;
+  language: string;
+  speaker: string;
+  pace?: number;
+}): Promise<Uint8Array<ArrayBuffer>> {
+  const data = await call(
+    "speak",
+    "/text-to-speech",
+    () => ({
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text: options.text,
+        language_code: options.language,
+        model: "bulbul:v4-flash",
+        speaker: options.speaker,
+        pace: options.pace ?? 1.05,
+        temperature: 0.9,
+        speech_sample_rate: 24_000,
+        output_audio_codec: "mp3",
+      }),
+    }),
+    40_000,
+  );
+  return Uint8Array.from(Buffer.from(parse("speak", Speech, data).audios[0]!, "base64"));
+}
