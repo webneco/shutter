@@ -200,6 +200,8 @@ export class LiveShop {
       this.lean,
       this.height - COUNTER,
       this.away,
+      // The counter takes the lower part of the screen, so she stays clear of her own words.
+      0.12,
     );
     drawCounter(ctx, this.height);
     const under = drawSign(ctx, this.sign, this.fonts, 130);

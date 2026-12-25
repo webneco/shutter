@@ -156,17 +156,22 @@ function mouth(ctx: Ctx, who: Who, face: Face, open: number) {
     return;
   }
   const drop = 8 + open * 46;
+  const lips = () => {
+    ctx.beginPath();
+    ctx.moveTo(300 - half, y - 4);
+    ctx.quadraticCurveTo(300, y - 12 + curve * 0.4, 300 + half, y - 4);
+    ctx.bezierCurveTo(300 + half, y + drop, 300 - half, y + drop, 300 - half, y - 4);
+  };
   ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(300 - half, y - 4);
-  ctx.quadraticCurveTo(300, y - 12 + curve * 0.4, 300 + half, y - 4);
-  ctx.bezierCurveTo(300 + half, y + drop, 300 - half, y + drop, 300 - half, y - 4);
+  lips();
   ctx.fillStyle = "#4a0d14";
   ctx.fill();
   ctx.clip();
   fill(ctx, "#fffaf0", () => ctx.rect(300 - half, y - 16, half * 2, 17));
   fill(ctx, "#d8535a", () => ctx.ellipse(300, y + drop * 0.86, half * 0.62, drop * 0.4, 0, 0, Math.PI * 2));
   ctx.restore();
+  lips();
+  ctx.closePath();
   ctx.strokeStyle = who === "aunty" ? "#8c1734" : INK;
   ctx.lineWidth = 7;
   ctx.stroke();

@@ -137,8 +137,8 @@ export function drawCaption(ctx: Ctx, caption: Caption, within: number, by: "cus
 }
 
 /** The customer leans in from the right edge: large when talking, smaller while listening. */
-export function placeCustomer(ctx: Ctx, who: Who, pose: Pose, lean: number, height = FRAME.height, away = 0) {
-  const scale = 1.05 + lean * 0.42;
+export function placeCustomer(ctx: Ctx, who: Who, pose: Pose, lean: number, height = FRAME.height, away = 0, grow = 0.42) {
+  const scale = 1.05 + lean * grow;
   ctx.save();
   ctx.translate(
     FRAME.width - CUSTOMER_BOX.width * scale * 0.93 + away * 1000,

@@ -29,7 +29,7 @@ function persona({ language, who }: Base): string {
   return `You are ${speaker}, an ordinary customer standing at the counter of a small shop in India. You have money, you want to buy, and you have been cheated before, so you doubt everything.
 
 How you talk:
-- ${name} exactly as people speak it at a shop counter, in its own script. Everyday English words are fine, written in that same script.
+- ${name} exactly as people speak it at a shop counter, in its own script. Write everyday English words in that same script too, never in Latin letters${language === "en-IN" ? " (English itself is in Latin letters)" : ""}.
 - One or two short spoken sentences, 6 to 16 words in all. End with one question the shopkeeper can answer.
 - Call the shopkeeper "${call}" at most once.
 - Sound human: impatience, a small taunt, a raised eyebrow. Never rude about caste, religion, gender, looks or income.
@@ -48,6 +48,8 @@ function spokenWell(line: string, base: Base, said: string): boolean {
     line.length >= 8 &&
     line.length <= MAX_LINE &&
     inOwnScript(line, base.language) &&
+    // Bulbul stumbles on words that switch letters mid-line.
+    (base.language === "en-IN" || !/[a-z]/i.test(line)) &&
     newNumbers(line, said).length === 0 &&
     !/[()[\]{}*_#<>"“”]|\p{Extended_Pictographic}/u.test(line)
   );

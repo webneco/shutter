@@ -12,6 +12,9 @@ import type { CustomerLine, Post, Who } from "@/lib/types";
 import { PROBLEMS, WORDS, type Tongue } from "@/lib/words";
 import styles from "./Shop.module.css";
 
+/** Her voice was picked by ear from four. The uncle is drawn and voiced too. */
+const WHO: Who = "aunty";
+
 type Phase = "shut" | "coming" | "asking" | "turn" | "recording" | "thinking" | "film";
 
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -57,7 +60,6 @@ export function Shop() {
   const mic = useRef<Mic | null>(null);
   const fonts = useRef<Fonts | null>(null);
   const meter = useRef<HTMLButtonElement>(null);
-  const who = useRef<Who>("aunty");
   const state = useRef("");
   /** The state before the last answer, so that answer can be given again. */
   const before = useRef("");
@@ -124,7 +126,6 @@ export function Shop() {
     audioContext();
     const mine = ++visit.current;
     const shop = live.current!;
-    who.current = Math.random() < 0.6 ? "aunty" : "uncle";
     setProblem("");
     setLines([]);
     setPost(null);
@@ -133,7 +134,7 @@ export function Shop() {
     void loadFonts(fonts.current!, what);
     shop.raise();
     try {
-      const started = await callCustomer(what, language, who.current);
+      const started = await callCustomer(what, language, WHO);
       const line = await customerSpoken(started.line);
       await loadFonts(fonts.current!, line.text);
       if (mine !== visit.current) return;
@@ -247,7 +248,7 @@ export function Shop() {
 
   const film = useCallback((): Film => {
     const { segments, duration } = layOut(lines);
-    return { who: who.current, segments, duration, hook: post?.hook ?? "", shop: shopName.trim(), sells, photo, label: t.tag };
+    return { who: WHO, segments, duration, hook: post?.hook ?? "", shop: shopName.trim(), sells, photo, label: t.tag };
   }, [lines, post, shopName, sells, photo, t.tag]);
 
   useEffect(() => {
