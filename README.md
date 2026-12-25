@@ -29,7 +29,7 @@ It works in 11 languages: Hindi, Marathi, English, Gujarati, Tamil, Telugu, Kann
 | --- | --- |
 | Saaras | Writes the owner's answer down, and times every word both of them say for the captions |
 | Sarvam 105B | Thinks as the customer: what to doubt, when to give in, and the words for the post |
-| Mayura | Puts the talk in a second language under the captions, so a Marathi shop also reaches people who read English or Tamil. Sarvam 105B checks its English against the whole talk before it goes on, because a short line of street speech on its own is easy to take the wrong way |
+| Mayura | Carries the talk into a second Indian language under the captions, so a Marathi shop also reaches people who read Tamil. Sarvam 105B first writes the talk in plain English with the whole talk in view, because one short line of street speech on its own is easy to take the wrong way |
 | Bulbul | Gives the customer her voice. With a voice model that takes stage directions, she acts the line: confused, cross, a laugh, a sigh (`src/lib/server/acting.ts`) |
 
 ## How it stays honest

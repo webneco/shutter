@@ -284,14 +284,10 @@ const Translated = z.object({ lines: z.array(z.object({ means: z.string(), line:
 
 type Said = { by: Who | "owner"; line: string };
 
-/** Mayura, line by line. Nobody asked the owner whether they are a man or a woman, so nothing is claimed. */
-const translateAll = (talk: Said[], from: Language, to: Language) =>
-  Promise.all(talk.map(({ by, line }) => translate(line, from, to, by === "owner" ? undefined : by)));
-
 /**
  * The whole talk in another language, line by line in the order it was spoken.
- * A translator that sees one short line alone can take street speech the wrong way. So the talk first
- * goes into English, where Sarvam 105B checks it against the whole talk, and from there into the rest.
+ * Street speech cut into single short lines is easy to take the wrong way. So Sarvam 105B, reading the
+ * whole talk, first writes each line in plain English, and Mayura takes those clear lines from there.
  */
 export async function subtitles(state: TalkState, to: Language): Promise<string[]> {
   const talk: Said[] = [
@@ -303,13 +299,13 @@ export async function subtitles(state: TalkState, to: Language): Promise<string[
   ];
   const english = state.language === "en-IN" ? talk.map((t) => t.line) : await inEnglish(state, talk);
   if (to === "en-IN") return english;
-  const lines = await translateAll(talk.map(({ by }, i) => ({ by, line: english[i]! })), "en-IN", to);
+  // Nobody asked the owner whether they are a man or a woman, so nothing is claimed.
+  const lines = await Promise.all(talk.map(({ by }, i) => translate(english[i]!, to, by === "owner" ? undefined : by)));
   if (!lines.every((line) => inOwnScript(line, to))) throw new SarvamError("translate", 502);
   return lines.map(tidy);
 }
 
-async function inEnglish(state: TalkState, talk: Said[]): Promise<string[]> {
-  const drafts = await translateAll(talk, state.language, "en-IN");
+function inEnglish(state: TalkState, talk: Said[]): Promise<string[]> {
   const { name } = languageOf(state.language);
   return insist(
     (reason) =>
@@ -319,21 +315,21 @@ async function inEnglish(state: TalkState, talk: Said[]): Promise<string[]> {
         schema: Translated,
         temperature: 0.3,
         limit: 3000,
-        system: `You write English subtitles for a short video of a customer and a shopkeeper talking in ${name} at a shop counter in India. You get the talk with a machine draft for each line. The machine saw each line alone, so drafts often have the wrong meaning, the wrong person or a clumsy word. Expect mistakes in them.
+        system: `You write English subtitles for a short video of a customer and a shopkeeper talking in ${name} at a shop counter in India. The talk was written down by a machine, so a word may be misspelt or misheard: go by what the whole talk makes clear.
 Give "lines", one per line of the talk, ${talk.length} in all, in the same order. For each:
 - "means": what the speaker means here, read with the lines before it, in a few plain words.
 - "line": the English subtitle that says it, the way people talk at a counter.
 
 Rules for "line":
-- Say exactly what the ${name} line says, no more and no less. Keep a doubt a doubt and a joke a joke. Keep every number and promise as it is.
+- Say exactly what the ${name} line says, no more and no less. Keep a doubt a doubt and a joke a joke. Keep every number and promise as it is, a word as a word and a digit as a digit.
 - Short enough to read while the line is spoken.
-- Use the words of the draft only where they fit the meaning. Where the ${name} has a slip of spelling or hearing, go by what the talk makes clear ("उधर वाला" is the shopkeeper over there, at another shop).
+- "उधर वाला" and the like is the shopkeeper over there, at another shop.
 - "भैया", "दादा" and the like are how one calls a shopkeeper, not family. Leave them out.
 - If a line does not show whether the shopkeeper is a man or a woman, do not add it.
 - No notes, brackets, quotation marks or emoji.`,
         user: [
           goods(state.sells),
-          ...talk.map(({ by, line }, i) => `${i + 1}. ${by === "owner" ? "Shopkeeper" : "Customer"}: ${line}\n   Draft: ${drafts[i]}`),
+          ...talk.map(({ by, line }, i) => `${i + 1}. ${by === "owner" ? "Shopkeeper" : "Customer"}: ${line}`),
         ].join("\n"),
       }),
     ({ lines }) => {
@@ -345,7 +341,7 @@ Rules for "line":
             line.length > 0 &&
             line.length <= talk[i]!.line.length * 2 + 30 &&
             inOwnScript(line, "en-IN") &&
-            newNumbers(line, `${talk[i]!.line} ${drafts[i]}`).length === 0,
+            newNumbers(line, talk[i]!.line).length === 0,
         );
       return good ? clean : null;
     },

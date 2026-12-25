@@ -128,20 +128,19 @@ export async function think<T>(options: {
 
 const Translation = z.object({ translated_text: z.string() });
 
-/**
- * Mayura: one spoken line to or from English, in the everyday tone of a shop counter.
- */
-export async function translate(line: string, from: Language, to: Language, by?: Who): Promise<string> {
+/** Mayura: a line of plain English in the everyday speech of another language, all in its own script. */
+export async function translate(line: string, to: Language, by?: Who): Promise<string> {
   const data = await call(
     "translate",
     "/translate",
     () =>
       postJson({
         input: line,
-        source_language_code: from,
+        source_language_code: "en-IN",
         target_language_code: to,
         model: "mayura:v1",
         mode: "modern-colloquial",
+        output_script: "fully-native",
         ...(by && { speaker_gender: by === "aunty" ? "Female" : "Male" }),
       }),
     10_000,

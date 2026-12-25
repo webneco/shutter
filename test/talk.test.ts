@@ -87,7 +87,7 @@ describe("the second language", () => {
       const body = JSON.parse(String(init.body));
       if (url.endsWith("/translate")) {
         sent.push(body);
-        return Response.json({ translated_text: body.target_language_code === "en-IN" ? "Draft" : "சரி" });
+        return Response.json({ translated_text: "சரி" });
       }
       return Response.json({ choices: [{ message: { content: JSON.stringify({ lines: (checked.shift() ?? good).map((line) => ({ means: "", line })) }) } }] });
     });
@@ -100,13 +100,11 @@ describe("the second language", () => {
     checked = [good.slice(1), good.with(3, "Sure, for 5 years."), good.with(0, "असली है?")];
     expect(await subtitles(talk, "en-IN")).toEqual(good);
   });
-  it("goes through checked English to another Indian language", async () => {
+  it("takes the clear English lines from there into another language, in its own script", async () => {
     expect(await subtitles(talk, "ta-IN")).toEqual(Array(5).fill("சரி"));
-    expect(sent.slice(5).map((b) => b.input)).toEqual(good);
-    expect(sent.every((b) => [b.source_language_code, b.target_language_code].includes("en-IN"))).toBe(true);
-  });
-  it("says nothing about the owner's gender", async () => {
-    await subtitles(talk, "en-IN");
+    expect(sent.map((b) => b.input)).toEqual(good);
+    expect(sent.every((b) => b.source_language_code === "en-IN" && b.output_script === "fully-native")).toBe(true);
+    // Nobody asked the owner whether they are a man or a woman.
     expect(sent.map((b) => b.speaker_gender)).toEqual(["Female", undefined, "Female", undefined, "Female"]);
   });
 });

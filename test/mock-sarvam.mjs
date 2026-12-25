@@ -44,7 +44,7 @@ const routes = {
   "/v2/chat/completions": (body) => ({
     choices: [{ message: { content: JSON.stringify(REPLIES[JSON.parse(body).response_format.json_schema.name]) } }],
   }),
-  "/translate": (body) => ({ translated_text: `Draft of: ${JSON.parse(body).input}`, source_language_code: "hi-IN" }),
+  "/translate": (body) => ({ translated_text: `[${JSON.parse(body).target_language_code}] ${JSON.parse(body).input}`, source_language_code: "en-IN" }),
   "/text-to-speech": () => ({ audios: [wav(2.6, 230).toString("base64")] }),
 };
 
