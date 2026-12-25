@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MOODS } from "../src/lib/types";
 import { newNumbers, wasSaid } from "../src/lib/grounding";
-import { captions, guessWords, layOut, loudness, momentAt, RATE, type Spoken } from "../src/lib/scene/timeline";
+import { captions, guessWords, layOut, loudness, momentAt, RATE, timeWords, type Spoken } from "../src/lib/scene/timeline";
 import { level, trim } from "../src/lib/sound";
 import { act } from "../src/lib/server/acting";
+import { insist } from "../src/lib/server/customer";
+import { SarvamError } from "../src/lib/server/sarvam";
 import { open, seal, type TalkState } from "../src/lib/server/state";
 
 const answer = "नहीं मैडम, काली पड़े तो मुफ़्त में पॉलिश कर दूँगा।";
@@ -32,6 +34,21 @@ describe("the customer's acting", () => {
       expect(acted.endsWith(line)).toBe(true);
       expect(acted.slice(0, -line.length).trim()).toMatch(/^(<(confused|angry|shout)>|\[(LAUGH|SIGH)\])$/);
     }
+  });
+});
+
+describe("asking for a good line", () => {
+  it("replaces a bad answer at once and gives up in the end", async () => {
+    let asked = 0;
+    await expect(insist(async () => ++asked, (n) => (n === 4 ? n : null))).resolves.toBe(4);
+    asked = 0;
+    await expect(insist(async () => ++asked, () => null)).rejects.toBeInstanceOf(SarvamError);
+    expect(asked).toBe(6);
+  });
+  it("passes on a missing key without asking again", async () => {
+    let asked = 0;
+    await expect(insist(async () => { asked++; throw new SarvamError("think", 403); }, (v) => v)).rejects.toMatchObject({ status: 403 });
+    expect(asked).toBe(2);
   });
 });
 
@@ -65,6 +82,22 @@ describe("the film", () => {
     expect(words).toHaveLength(5);
     expect(words[0]!.start).toBe(0);
     expect(words.at(-1)!.end).toBeCloseTo(3);
+  });
+  it("starts the captions after a laugh and keeps the written words", () => {
+    const heard = [
+      { text: "मुफ्त", start: 1.0, end: 1.4 },
+      { text: "2", start: 1.5, end: 1.7 },
+      { text: "महीने", start: 1.8, end: 2.2 },
+    ];
+    const words = timeWords("मुफ़्त दो महीने?", heard, 2.4);
+    expect(words.map((w) => w.text)).toEqual(["मुफ़्त", "दो", "महीने?"]);
+    expect(words[0]!.start).toBe(1.0);
+    expect(words.at(-1)!.end).toBeCloseTo(2.2);
+    for (const [i, w] of words.entries()) {
+      expect(w.end).toBeGreaterThan(w.start);
+      if (i) expect(w.start).toBeGreaterThanOrEqual(words[i - 1]!.start);
+    }
+    expect(timeWords("एक दो", [], 2)).toEqual(guessWords("एक दो", 2));
   });
   it("breaks captions at sentence ends and keeps every word", () => {
     const words = guessWords("अच्छा? मेरी बहन की पायल तो दो महीने में काली हो गई थी।", 5);

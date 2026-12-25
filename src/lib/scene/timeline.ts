@@ -43,7 +43,7 @@ export function loudness(samples: Float32Array, rate = RATE): Float32Array {
   return out.map((v) => Math.min(1, Math.max(0, v / top - 0.08) * 1.25));
 }
 
-/** Bulbul sends no word times, so words share the clip by length, with a beat at each pause mark. */
+/** Without word times, words share the clip by length, with a beat at each pause mark. */
 export function guessWords(text: string, seconds: number): Word[] {
   const words = text.split(/\s+/).filter(Boolean);
   const weigh = (w: string) => w.replace(/\p{M}/gu, "").length + 1.5 + (/[,.…।?!]$/u.test(w) ? 3 : 0);
@@ -53,6 +53,38 @@ export function guessWords(text: string, seconds: number): Word[] {
     const start = at;
     at += (weigh(word) / total) * seconds;
     return { text: word, start, end: at };
+  });
+}
+
+const letters = (word: string) => Math.max(1, word.replace(/[\p{M}\p{P}]/gu, "").length);
+
+/**
+ * Gives the written words the times of the heard ones. The two can be spelled or split differently
+ * ("दो" and "2"), so they are matched by how far along the line each word is, not one to one.
+ */
+export function timeWords(text: string, heard: Word[], seconds: number): Word[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  if (!heard.length || !words.length) return guessWords(text, seconds);
+  const whole = (list: string[]) => list.reduce((sum, w) => sum + letters(w), 0);
+  const heardTotal = whole(heard.map((w) => w.text));
+  const total = whole(words);
+  const timeAt = (share: number, edge: "start" | "end") => {
+    let passed = 0;
+    for (const word of heard) {
+      const size = letters(word.text) / heardTotal;
+      const inside = (share - passed) / size;
+      if (edge === "start" ? inside < 0.999 : inside <= 1.001) {
+        return word.start + Math.min(1, Math.max(0, inside)) * (word.end - word.start);
+      }
+      passed += size;
+    }
+    return heard.at(-1)!.end;
+  };
+  let at = 0;
+  return words.map((word) => {
+    const start = timeAt(at / total, "start");
+    at += letters(word);
+    return { text: word, start: Math.min(start, seconds), end: Math.min(timeAt(at / total, "end"), seconds) };
   });
 }
 

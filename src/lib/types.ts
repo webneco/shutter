@@ -13,6 +13,8 @@ export type CustomerLine = {
   heard: string;
   /** MP3, base64. */
   audio: string;
+  /** Saaras's times for her words. Its spelling can differ from `text`, and it is empty when it couldn't listen. */
+  words: Word[];
 };
 
 export type Post = { hook: string; caption: string };

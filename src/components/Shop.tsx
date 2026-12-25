@@ -6,7 +6,7 @@ import { Mic, MicError, MAX_ANSWER_SECONDS, audioContext, openAnswer, openLine, 
 import type { Video } from "@/lib/scene/export";
 import type { Fonts } from "@/lib/scene/frame";
 import { LiveShop } from "@/lib/scene/live";
-import { RATE, guessWords, layOut, type Film, type Spoken } from "@/lib/scene/timeline";
+import { RATE, guessWords, layOut, timeWords, type Film, type Spoken } from "@/lib/scene/timeline";
 import { TalkError, askForPost, callCustomer, sendAnswer } from "@/lib/talk";
 import type { CustomerLine, Post, Who } from "@/lib/types";
 import { PROBLEMS, WORDS, type Tongue } from "@/lib/words";
@@ -35,8 +35,9 @@ async function loadFonts(fonts: Fonts, text: string) {
 }
 
 async function customerSpoken(line: CustomerLine): Promise<Spoken> {
-  const samples = await openLine(line.audio);
-  return { by: "customer", text: line.text, mood: line.mood, samples, words: guessWords(line.text, samples.length / RATE) };
+  const { samples, cut } = await openLine(line.audio);
+  const heard = line.words.map((w) => ({ ...w, start: Math.max(0, w.start - cut), end: Math.max(0, w.end - cut) }));
+  return { by: "customer", text: line.text, mood: line.mood, samples, words: timeWords(line.text, heard, samples.length / RATE) };
 }
 
 export function Shop() {

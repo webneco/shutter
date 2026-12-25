@@ -89,8 +89,8 @@ async function clean(buffer: AudioBuffer): Promise<Float32Array<ArrayBuffer>> {
   return (await offline.startRendering()).getChannelData(0);
 }
 
-/** Cuts the quiet off both ends, leaving a little air. */
-export function trim(samples: Float32Array<ArrayBuffer>, rate = RATE): Float32Array<ArrayBuffer> {
+/** Where the sound starts and stops, with a little air at both ends. Null when nothing was said. */
+function edges(samples: Float32Array<ArrayBuffer>, rate: number): [number, number] | null {
   const step = Math.round(rate / 50);
   const energy: number[] = [];
   for (let i = 0; i + step <= samples.length; i += step) {
@@ -102,10 +102,13 @@ export function trim(samples: Float32Array<ArrayBuffer>, rate = RATE): Float32Ar
   const line = Math.max(0.004, loudest * 0.09);
   const first = energy.findIndex((e) => e > line);
   const last = energy.findLastIndex((e) => e > line);
-  if (loudest < 0.006 || last - first < 8) return new Float32Array(0);
-  const from = Math.max(0, (first - 6) * step);
-  const to = Math.min(samples.length, (last + 12) * step);
-  return samples.slice(from, to);
+  if (loudest < 0.006 || last - first < 8) return null;
+  return [Math.max(0, (first - 6) * step), Math.min(samples.length, (last + 12) * step)];
+}
+
+/** Cuts the quiet off both ends. */
+export function trim(samples: Float32Array<ArrayBuffer>, rate = RATE): Float32Array<ArrayBuffer> {
+  return samples.slice(...(edges(samples, rate) ?? [0, 0]));
 }
 
 /** Brings the owner and the customer to the same loudness, without clipping. */
@@ -129,11 +132,12 @@ export async function openAnswer(recording: Blob): Promise<Float32Array<ArrayBuf
   return level(samples.slice(0, (MAX_ANSWER_SECONDS + 2) * RATE));
 }
 
-export async function openLine(base64: string): Promise<Float32Array<ArrayBuffer>> {
+/** The customer's clip, ready to play. `cut` is how many seconds came off the front. */
+export async function openLine(base64: string): Promise<{ samples: Float32Array<ArrayBuffer>; cut: number }> {
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
   const samples = await clean(await decode(bytes.buffer));
-  const cut = trim(samples);
-  return level(cut.length ? cut : samples);
+  const [from, to] = edges(samples, RATE) ?? [0, samples.length];
+  return { samples: level(samples.slice(from, to)), cut: from / RATE };
 }
 
 export function toBuffer(samples: Float32Array<ArrayBuffer>): AudioBuffer {

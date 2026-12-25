@@ -3,7 +3,7 @@ import { newNumbers, wasSaid } from "@/lib/grounding";
 import { inOwnScript, languageOf, voiceFor } from "@/lib/languages";
 import { MOODS, type CustomerLine, type Mood, type Post } from "@/lib/types";
 import { act } from "./acting";
-import { SarvamError, speak, think } from "./sarvam";
+import { SarvamError, hear, speak, think } from "./sarvam";
 import type { TalkState } from "./state";
 
 /** The owner answers this many times, then the customer gives in. */
@@ -81,24 +81,42 @@ export function flaw(line: string, base: Pick<Base, "language">, said: string): 
 
 const tidy = (line: string) => line.replace(/["“”„«»]/g, "").replace(/\s+/g, " ").trim();
 
+const MAX_ASKS = 6;
+const IMPATIENT_MS = 2500;
+
 /**
  * Asks twice at once and takes the first answer that passes `pick`, because the owner is waiting.
- * If neither passes it asks twice more. A model that keeps failing ends as an error, never as a bad line.
+ * A bad answer is replaced straight away, and a slow one gets company. A model that keeps failing
+ * ends as an error, never as a bad line.
  */
-async function insist<T, R>(ask: () => Promise<T>, pick: (value: T) => R | null): Promise<R> {
-  const once = async () => {
-    const picked = pick(await ask());
-    if (picked === null) throw new SarvamError("think", 502);
-    return picked;
-  };
-  for (let round = 0; ; round++) {
-    try {
-      return await Promise.any([once(), once()]);
-    } catch (error) {
-      const first: unknown = error instanceof AggregateError ? error.errors[0] : error;
-      if (round >= 2 || !(first instanceof SarvamError) || first.status !== 502) throw first;
-    }
-  }
+export function insist<T, R>(ask: () => Promise<T>, pick: (value: T) => R | null): Promise<R> {
+  return new Promise((resolve, reject) => {
+    let asked = 0;
+    let waiting = 0;
+    let settled = false;
+    const settle = (end: () => void) => {
+      settled = true;
+      clearInterval(timer);
+      end();
+    };
+    const once = async () => {
+      if (settled || asked >= MAX_ASKS) return;
+      asked++;
+      waiting++;
+      try {
+        const picked = pick(await ask());
+        if (picked === null) throw new SarvamError("think", 502);
+        if (!settled) settle(() => resolve(picked));
+      } catch (error) {
+        waiting--;
+        if (error instanceof SarvamError && error.status === 502) void once();
+        if (!settled && waiting === 0) settle(() => reject(error));
+      }
+    };
+    const timer = setInterval(once, IMPATIENT_MS);
+    void once();
+    void once();
+  });
 }
 
 function firstGood(drafts: Draft[], ok: (draft: Draft) => string | null): Draft | null {
@@ -122,7 +140,10 @@ async function voiced(base: Base, draft: Draft): Promise<CustomerLine> {
     speaker: voiceFor(base.language, base.who),
     pace: PACE[draft.mood],
   });
-  return { text: draft.line, mood: draft.mood, heard: draft.heard, audio };
+  // A laugh or a sigh can come before the first word, so the captions need her real word times.
+  const clip = new Blob([Buffer.from(audio, "base64")], { type: "audio/mpeg" });
+  const { words } = await hear(clip, base.language, 2500).catch(() => ({ words: [] }));
+  return { text: draft.line, mood: draft.mood, heard: draft.heard, audio, words };
 }
 
 const doubtful = (mood: Mood): Mood => (mood === "satisfied" ? "doubt" : mood);

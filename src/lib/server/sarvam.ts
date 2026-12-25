@@ -57,21 +57,21 @@ const Transcription = z.object({
   words: z.array(z.object({ text: z.string(), start: z.number(), end: z.number() })).nullish(),
 });
 
-/** Saaras: the owner's answer as text, with the time of every word for the captions. */
-export async function hear(audio: Blob, language: Language) {
+/** Saaras: what was said as text, with the time of every word for the captions. */
+export async function hear(audio: Blob, language: Language, timeoutMs = 30_000) {
   const data = await call(
     "hear",
     "/speech-to-text",
     () => {
       const form = new FormData();
-      form.set("file", audio, "answer.wav");
+      form.set("file", audio, audio.type === "audio/mpeg" ? "line.mp3" : "answer.wav");
       form.set("model", "saaras:v4");
       form.set("mode", "transcribe");
       form.set("language_code", language);
       form.set("timestamp_granularity", "word");
       return { method: "POST", body: form };
     },
-    30_000,
+    timeoutMs,
   );
   const heard = parse("hear", Transcription, data);
   return { transcript: heard.transcript.trim(), words: heard.words ?? [] };
