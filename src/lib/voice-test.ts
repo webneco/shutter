@@ -2,8 +2,8 @@
 export const TEST_SPEAKER = "ishita_enhi_customer_expressive";
 
 export const TEST_VOICES = [
-  { id: "aaj", label: "अभी वाली आवाज़", who: "जो ऐप में है", acts: false },
-  { id: "nayi", label: "नई आवाज़", who: "Sarvam की सबसे नई", acts: true },
+  { id: "aaj", label: "पुरानी आवाज़", who: "पहले यही थी", acts: false },
+  { id: "nayi", label: "नई आवाज़", who: "अब ऐप में यही है", acts: true },
 ] as const;
 
 export const TEST_LINES = [
