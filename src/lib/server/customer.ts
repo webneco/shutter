@@ -303,8 +303,21 @@ ${flavour(state.language, FLAVOUR.givein)}`,
   return voiced(state, { ...draft, mood: "satisfied" });
 }
 
-/** Words to post beside the video, taken only from what the owner said. A dubbed video gets them in its own language. */
-export async function writePost(state: TalkState, language = state.language): Promise<Post> {
+/**
+ * Words to post beside the video, taken only from what the owner said. A dubbed video gets them in its own
+ * language: asked to read Hindi and write Odia, the model mixes the two or changes the goods, so it writes
+ * plain English and Mayura takes that across.
+ */
+export async function writePost(state: TalkState, to = state.language): Promise<Post> {
+  if (to === state.language || to === "en-IN") return postIn(state, to);
+  const { hook, caption } = await postIn(state, "en-IN");
+  const tags = caption.match(/#[\p{L}\p{M}\p{N}_]+/gu) ?? [];
+  const [title, text] = await Promise.all([hook, caption.replace(/#\S+/g, "").trim()].map((line) => translate(line, to)));
+  if (!inOwnScript(title!, to) || !inOwnScript(text!, to)) throw new SarvamError("translate", 502);
+  return { hook: tidy(title!), caption: [text!.trim(), tags.join(" ")].filter(Boolean).join("\n") };
+}
+
+async function postIn(state: TalkState, language: Language): Promise<Post> {
   const said = [goods(state), ...state.turns.flatMap((t) => [`Customer: ${t.asked}`, `Shopkeeper: ${t.answered}`])].join("\n");
   const { name } = languageOf(language);
   const post = await insist(
@@ -315,9 +328,8 @@ export async function writePost(state: TalkState, language = state.language): Pr
         schema: PostShape,
         temperature: 0.4,
         system: `You write the text a small shop owner in India posts with a short video. The video is a customer's doubt and the owner's answer. Write in ${name}, in its own script, as the owner would.
-- "hook": what the customer doubts about these goods, as one complete question of 3 to 6 words ending in "?", for the big letters on the video. Name the goods in it, so it makes sense to someone who has not heard the talk.${language === "hi-IN" ? " Like: जूते बारिश झेल लेंगे?" : ""}
+- "hook": what the customer doubts about these goods, as one complete question of 3 to 6 words ending in "?", for the big letters on the video. Name the goods in it, so it makes sense to someone who has not heard the talk.${language === "hi-IN" ? " Like: जूते बारिश झेल लेंगे?" : " Like, in English: Will these shoes survive the rain?"}
 - "caption": one or two short sentences with the answer, then three hashtags. Use only facts the shopkeeper said. No promise, price, number or superlative he did not say. No emoji.`,
-        // Reading a talk in one language, the model slips back into it unless the last thing it reads says otherwise.
         user: `${said}\n\nWrite "hook" and "caption" in ${name}, in ${name} script.`,
       }),
     ({ hook, caption }) =>
