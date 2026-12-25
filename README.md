@@ -50,7 +50,7 @@ It works in 11 languages: Hindi, Marathi, English, Gujarati, Tamil, Telugu, Kann
 3. Import `cowork/SKILL.md` as a skill.
 4. Make an agent, give it the Shutter connector and the skill, and attach a scheduled task for 9 AM. [`cowork/agent-prompt.md`](cowork/agent-prompt.md) has the instructions and the reminder to paste.
 
-The closed drawer under the form on the page, **Automate daily with Cowork**, has the connector address and a 9 AM reminder with the shop filled in, both ready to copy.
+The closed drawer under the form on the page, **Automate daily with Cowork**, lets the owner preview a week of videos: **Preview my 7-day plan** asks the connector for seven days of customer doubts, and **Use this today** on any day starts the talk with that day's doubt. For the daily reminder, the owner picks a time (8 AM, 9 AM, 11 AM or 7 PM) and where it should come (Email, Slack or Cowork), and the reminder changes to match, with the shop filled in. The drawer also has the connector address, ready to copy, and a **Download Cowork Skill** button that saves `shutter-cowork-skill.md`.
 
 | Tool | What it gives the agent |
 | --- | --- |
