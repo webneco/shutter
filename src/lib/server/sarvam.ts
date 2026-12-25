@@ -79,7 +79,7 @@ export async function hear(audio: Blob, language: Language, timeoutMs = 30_000) 
 }
 
 const Completion = z.object({
-  choices: z.array(z.object({ message: z.object({ content: z.string().nullish() }) })).min(1),
+  choices: z.array(z.object({ finish_reason: z.string().nullish(), message: z.object({ content: z.string().nullish() }) })).min(1),
 });
 
 /** Sarvam 105B: returns JSON that follows the given schema. */
@@ -116,14 +116,19 @@ export async function think<T>(options: {
       }),
     30_000,
   );
-  const content = parse("think", Completion, data).choices[0]!.message.content;
+  const { finish_reason, message } = parse("think", Completion, data).choices[0]!;
   let json: unknown;
   try {
-    json = JSON.parse(content ?? "");
+    json = JSON.parse(message.content ?? "");
   } catch {
+    // How it failed is logged, never the words.
+    console.warn("think unreadable", options.name, finish_reason, `${message.content?.length ?? 0} letters`);
     throw new SarvamError("think", 502);
   }
-  return parse("think", options.schema, json);
+  const answer = options.schema.safeParse(json);
+  if (answer.success) return answer.data;
+  console.warn("think off the form", options.name, answer.error.issues.map((i) => `${i.path.join(".")} ${i.code}`).join(", "));
+  throw new SarvamError("think", 502);
 }
 
 const Translation = z.object({ translated_text: z.string() });
