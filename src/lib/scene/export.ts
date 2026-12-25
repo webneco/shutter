@@ -50,7 +50,7 @@ export async function makeVideo(film: Film, fonts: Fonts, onProgress: (done: num
   picture.close();
   await output.finalize();
   onProgress(1);
-  return { blob: new Blob([output.target.buffer!], { type: "video/mp4" }), name: "ek-baat-batao.mp4" };
+  return { blob: new Blob([output.target.buffer!], { type: "video/mp4" }), name: "shutter.mp4" };
 }
 
 function makeCanvas(size: { width: number; height: number }) {
@@ -98,5 +98,5 @@ async function recordLive(
   recorder.stop();
   await done;
   const mp4 = type === "video/mp4";
-  return { blob: new Blob(parts, { type }), name: `ek-baat-batao.${mp4 ? "mp4" : "webm"}` };
+  return { blob: new Blob(parts, { type }), name: `shutter.${mp4 ? "mp4" : "webm"}` };
 }

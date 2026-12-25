@@ -359,7 +359,7 @@ export function Shop() {
           </button>
           <h1 className={styles.sign}>
             <span lang="hi">{t.sign}</span>
-            {tongue === "en" && <small>{t.name}</small>}
+            <small>{t.under}</small>
           </h1>
           <p className={styles.promise}>{t.promise}</p>
           <form

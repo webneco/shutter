@@ -3,8 +3,8 @@ import type { Problem } from "./server/http";
 /** Every word on the page, in English and Hindi. */
 export const WORDS = {
   en: {
-    name: "Ek Baat Batao",
-    sign: "एक बात बताओ",
+    sign: "शटर",
+    under: "Shutter",
     promise: "A doubtful customer walks in. You answer, like you do all day. It becomes a video for Instagram and Status.",
     sells: "What do you sell?",
     sellsHint: "e.g. silver anklets",
@@ -41,8 +41,8 @@ export const WORDS = {
     other: "हिन्दी",
   },
   hi: {
-    name: "एक बात बताओ",
-    sign: "एक बात बताओ",
+    sign: "शटर",
+    under: "आज की दुकानदारी, आज का वीडियो",
     promise: "शक करने वाला ग्राहक आता है। आप वैसे ही जवाब दो जैसे रोज़ देते हो। Instagram और Status का वीडियो तैयार।",
     sells: "आप क्या बेचते हैं?",
     sellsHint: "जैसे चांदी की पायल",

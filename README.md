@@ -1,8 +1,12 @@
-# Ek Baat Batao (एक बात बताओ)
+# Shutter (शटर)
 
 **A doubtful customer walks into your shop. You answer, and the talk becomes today's post.**
 
 Small shop owners answer the same questions at the counter all day, yet most rarely post online: there's no time, and a script and a camera feel like work. Here an AI customer does the asking. It speaks with real doubt, listens to the owner's answer, and picks at the exact words he used. The two voices, live captions and a photo become a vertical video for Instagram and WhatsApp Status. No face, no script, no editing.
+
+The name is the shop's shutter and the camera's: raise one and the other starts.
+
+Live: https://shutter-dukaan.vercel.app
 
 Built for the Sarvam Year-End Hackathon, December 2026. Track: Post More Online.
 
