@@ -6,9 +6,9 @@ import { createServer } from "node:http";
 
 const ANSWER = "नहीं मैडम ये असली चांदी है काली पड़े तो मुफ़्त में पॉलिश कर दूँगा";
 const REPLIES = {
-  opening: { line: "भैया, ये चांदी काली तो नहीं पड़ेगी ना?", mood: "doubt" },
-  come_back: { heard: "मुफ़्त में पॉलिश", line: "मुफ़्त में पॉलिश? और दुकान बंद मिली तो किसे पकड़ूँगी?", mood: "annoyed" },
-  give_in: { heard: "असली चांदी है", line: "चलो ठीक है, दिखाओ ज़रा।", mood: "satisfied" },
+  opening: { worries: ["काली पड़ना"], lines: [{ line: "भैया, ये चांदी काली तो नहीं पड़ेगी ना?", mood: "doubt" }] },
+  come_back: { lines: [{ heard: "मुफ़्त में पॉलिश", line: "मुफ़्त में पॉलिश? और दुकान बंद मिली तो किसे पकड़ूँगी?", mood: "annoyed" }] },
+  give_in: { lines: [{ heard: "असली चांदी है", line: "चलो ठीक है, दिखाओ ज़रा।", mood: "satisfied" }] },
   post: { hook: "चांदी काली पड़ेगी?", caption: "असली चांदी है। काली पड़े तो मुफ़्त में पॉलिश।\n#चांदी #पायल #दुकान" },
 };
 
