@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@mediabunny/aac-encoder": "^1.66.8",
+    "@sarvam/voice-agents-sdk": "^0.0.42",
     "@vercel/functions": "^4.0.8",
     "mediabunny": "^1.66.8",
     "next": "^16.5.3",

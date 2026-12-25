@@ -5,7 +5,7 @@ import type { Who } from "@/lib/types";
 
 const baseUrl = () => process.env.SARVAM_BASE_URL || "https://api.sarvam.ai";
 
-type Step = "hear" | "think" | "speak" | "translate" | "read" | "judge" | "dictate" | "dub";
+type Step = "hear" | "think" | "speak" | "translate" | "read" | "judge" | "dictate" | "dub" | "coach";
 
 export class SarvamError extends Error {
   constructor(
@@ -376,4 +376,39 @@ export async function dubFile(job: string, kind: "audio" | "srt"): Promise<Respo
   const url = (await dubFiles(job))[kind];
   if (!url) throw new SarvamError("dub", 404);
   return store(url);
+}
+
+/**
+ * Token Factory: an open-weight model on Sarvam's OpenAI-compatible chat endpoint writes JSON.
+ * Gemma 4 answers quickly and doesn't think unless asked, so the owner isn't kept waiting.
+ */
+export async function coach<T>(options: { system: string; user: string; schema: z.ZodType<T>; temperature?: number }): Promise<T> {
+  const data = await call(
+    "coach",
+    "/v2/chat/completions",
+    () =>
+      postJson({
+        model: "gemma4",
+        messages: [
+          { role: "system", content: options.system },
+          { role: "user", content: options.user },
+        ],
+        temperature: options.temperature ?? 0.7,
+        max_tokens: 1500,
+        response_format: { type: "json_object" },
+      }),
+    25_000,
+  );
+  const { finish_reason, message } = parse("coach", Completion, data).choices[0]!;
+  let json: unknown;
+  try {
+    json = JSON.parse((message.content ?? "").trim().replace(/^```(?:json)?\s*|\s*```$/g, ""));
+  } catch {
+    console.warn("coach unreadable", finish_reason, `${message.content?.length ?? 0} letters`);
+    throw new SarvamError("coach", 502);
+  }
+  const answer = options.schema.safeParse(json);
+  if (answer.success) return answer.data;
+  console.warn("coach off the form", answer.error.issues.map((i) => `${i.path.join(".")} ${i.code}`).join(", "));
+  throw new SarvamError("coach", 502);
 }

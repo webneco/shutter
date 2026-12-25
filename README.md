@@ -20,6 +20,9 @@ Built for the Sarvam Year-End Hackathon, December 2026. Track: Post More Online.
 4. The customer picks up the owner's own words and doubts them again.
 5. After two answers she gives in. The phone builds the MP4 itself, with captions timed to each word, and offers a line to post with it.
 6. A second row of captions carries the talk in English, or in any other of the languages below.
+7. On the finished video, three other openings can be tapped, and the line on top and the words to post change with them.
+
+Or the owner takes a live call instead. The customer talks with them in real time. When the call ends, they can pick a doubt she raised and turn it into the usual video.
 
 It works in 11 languages: Hindi, Marathi, English, Gujarati, Tamil, Telugu, Kannada, Bengali, Malayalam, Punjabi and Odia.
 
@@ -35,6 +38,8 @@ It works in 11 languages: Hindi, Marathi, English, Gujarati, Tamil, Telugu, Kann
 | Document AI | Reads the items and prices off a photo of the rate card, in any script, so the talk is about the owner's own goods and the price tag in the video is the real one |
 | Content Studio | Dubs the finished talk into another language. The owner keeps their own voice, so a Hindi shop can speak Tamil to its buyers there. The app cuts the dub back into lines and writes its captions (`src/lib/dub.ts`) |
 | Bulbul | Gives the customer her voice. With a voice model that takes stage directions, she acts the line: confused, cross, a laugh, a sigh (`src/lib/server/acting.ts`) |
+| Token Factory | Once the video is ready, an open-weight model (`gemma4`) offers three other lines for the top of the video: trust, punchy and price. Tapping one changes the big letters and the words to post. It also says, in one line, what convinced the customer, and gives two doubts tomorrow's customer could bring. Tapping one of those starts the next talk with that doubt (`src/lib/server/coach.ts`) |
+| Voice Agents | A live call. The owner takes a call from a doubtful customer and talks freely, and she can cut in. What was said shows as it happens. After the call, a doubt she raised can become today's video (`src/lib/call.ts`) |
 
 ## How it stays honest
 
@@ -63,6 +68,7 @@ Without a key: `npm run mock:sarvam` in one terminal, then `SARVAM_API_KEY=test 
 | `src/lib/scene` | The drawn shop and customer, the captions and the MP4 export |
 | `src/lib/sound.ts` | The microphone and sound clean-up |
 | `src/components/Shop.tsx` | The page the owner uses |
+| `src/lib/call.ts` | The live call, through the Voice Agents browser SDK |
 
 ## What is kept
 

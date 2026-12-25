@@ -35,3 +35,14 @@ export type TalkAnswered = {
 
 /** How far a dub is, 0 to 1, and what is said in it once it is done. */
 export type DubLook = { progress: number; cues: { text: string; start: number; end: number }[] | null };
+
+/** Three ways to open the video, written by Token Factory. */
+export type HookStyle = "trust" | "punchy" | "price";
+
+export type Coach = {
+  hooks: { style: HookStyle; hook: string; caption: string }[];
+  /** One line on what convinced the customer. */
+  coach: string;
+  /** Doubts the next customer could bring tomorrow. */
+  tomorrow: string[];
+};

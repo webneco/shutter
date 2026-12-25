@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Item } from "@/lib/card";
+import { startLiveCall, type LiveCall, type Said } from "@/lib/call";
 import { LANGUAGES, languageOf, type Language } from "@/lib/languages";
 import { shrink } from "@/lib/photo";
 import { Mic, MicError, MAX_ANSWER_SECONDS, audioContext, openAnswer, openLine, toWav } from "@/lib/sound";
@@ -9,8 +10,8 @@ import type { Video } from "@/lib/scene/export";
 import type { Fonts } from "@/lib/scene/frame";
 import { LiveShop } from "@/lib/scene/live";
 import { RATE, guessWords, layOut, timeWords, type Film, type Spoken } from "@/lib/scene/timeline";
-import { TalkError, askForPost, askForSubtitles, callCustomer, dub, readCard, sayGoods, sendAnswer } from "@/lib/talk";
-import type { CustomerLine, Post, Who } from "@/lib/types";
+import { TalkError, askForCoach, askForPost, askForSubtitles, callCustomer, dub, liveCallReady, readCard, sayGoods, sendAnswer } from "@/lib/talk";
+import type { Coach, CustomerLine, HookStyle, Post, Who } from "@/lib/types";
 import { PROBLEMS, WORDS, type Tongue } from "@/lib/words";
 import styles from "./Shop.module.css";
 
@@ -27,7 +28,9 @@ const MAX_SAY_MS = 9000;
 
 type Dub = { lines: Spoken[]; post: Post | null };
 
-type Phase = "shut" | "coming" | "asking" | "turn" | "recording" | "thinking" | "film";
+type Phase = "shut" | "coming" | "asking" | "turn" | "recording" | "thinking" | "film" | "call";
+
+type CallStage = "connecting" | "live" | "speaking" | "listening" | "ended";
 
 const wide = () => window.matchMedia("(min-width: 860px)").matches;
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -78,6 +81,15 @@ export function Shop() {
   const [dubbing, setDubbing] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
+  /** Token Factory's other openings, advice and tomorrow's doubts. Missing when it couldn't write them. */
+  const [coach, setCoach] = useState<Coach | null>(null);
+  const [coaching, setCoaching] = useState(false);
+  const [style, setStyle] = useState<HookStyle | "">("");
+  const [dubCoach, setDubCoach] = useState<Coach | null>(null);
+  const [liveReady, setLiveReady] = useState(false);
+  const [callStage, setCallStage] = useState<CallStage>("connecting");
+  const [callSaid, setCallSaid] = useState<Said[]>([]);
+  const call = useRef<LiveCall | null>(null);
   const [video, setVideo] = useState<(Video & { url: string }) | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -110,6 +122,7 @@ export function Shop() {
     const shop = new LiveShop(el, fonts.current, calm());
     live.current = shop;
     mic.current = new Mic();
+    void liveCallReady().then(setLiveReady);
     shop.onFilmEnd = () => setPlaying(false);
     if (wide()) shop.peek(WHO);
     const fit = new ResizeObserver(([entry]) => {
@@ -138,10 +151,14 @@ export function Shop() {
     setVoices("");
     setDubs({});
     setDubbing(null);
+    setDubCoach(null);
+    setStyle("");
   }
 
   function closeShop() {
     visit.current++;
+    void call.current?.stop().catch(() => undefined);
+    call.current = null;
     mic.current?.release();
     live.current?.drop();
     if (wide()) live.current?.peek(WHO);
@@ -154,6 +171,9 @@ export function Shop() {
     dropDubs();
     setLines([]);
     setProblem("");
+    setCoach(null);
+    setDubCoach(null);
+    setStyle("");
     setPhase("shut");
   }
 
@@ -214,7 +234,7 @@ export function Shop() {
     }
   }
 
-  async function openShop(goods = sells) {
+  async function openShop(goods = sells, doubt?: string) {
     const what = goods.trim();
     if (what.length < 2) return say("bad_request");
     audioContext();
@@ -228,7 +248,7 @@ export function Shop() {
     void loadFonts(fonts.current!, what);
     shop.raise();
     try {
-      const started = await callCustomer(what, price, language, WHO);
+      const started = await callCustomer(what, price, language, WHO, doubt);
       const line = await customerSpoken(started.line);
       await loadFonts(fonts.current!, line.text);
       if (mine !== visit.current) return;
@@ -368,7 +388,42 @@ export function Shop() {
     };
   }, [phase, second, say]);
 
+  // Token Factory writes other openings while the owner looks over the video. The video works without them.
+  useEffect(() => {
+    if (phase !== "film") return;
+    let wanted = true;
+    setCoaching(true);
+    setCoach(null);
+    setStyle("");
+    askForCoach(state.current)
+      .then((written) => {
+        if (wanted) setCoach(written);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (wanted) setCoaching(false);
+      });
+    return () => {
+      wanted = false;
+    };
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase !== "film" || !voices || !dubs[voices] || dubCoach) return;
+    let wanted = true;
+    askForCoach(state.current, voices)
+      .then((written) => {
+        if (wanted) setDubCoach(written);
+      })
+      .catch(() => undefined);
+    return () => {
+      wanted = false;
+    };
+  }, [phase, voices, dubs, dubCoach]);
+
   const dubbed = voices ? dubs[voices] : undefined;
+  const advice = dubbed ? dubCoach : coach;
+  const chosen = style ? advice?.hooks.find((h) => h.style === style) : undefined;
 
   const film = useCallback((): Film => {
     const { segments, duration } = layOut(
@@ -378,8 +433,8 @@ export function Shop() {
         return translated ? { ...line, second: timeWords(translated, line.words, line.samples.length / RATE) } : line;
       }),
     );
-    return { who: WHO, segments, duration, hook: (dubbed ? dubbed.post : post)?.hook ?? "", shop: shopName.trim(), sells, price, photo, label: dubbed ? t.tagDub : t.tag };
-  }, [lines, dubbed, voices, post, second, secondLines, shopName, sells, price, photo, t.tag, t.tagDub]);
+    return { who: WHO, segments, duration, hook: chosen?.hook ?? (dubbed ? dubbed.post : post)?.hook ?? "", shop: shopName.trim(), sells, price, photo, label: dubbed ? t.tagDub : t.tag };
+  }, [lines, dubbed, voices, post, chosen, second, secondLines, shopName, sells, price, photo, t.tag, t.tagDub]);
 
   useEffect(() => {
     if (phase !== "film" || lines.length === 0) return;
@@ -456,8 +511,67 @@ export function Shop() {
 
   const translating = second !== "" && second !== voices && secondLines === null;
   /** The words to post, in the language of the video. */
-  const words = dubbed?.post ?? post;
-  const talking = phase !== "shut" && phase !== "film";
+  const written = dubbed?.post ?? post;
+  const words = chosen ? { hook: chosen.hook, caption: chosen.caption } : written;
+  async function takeCall() {
+    const what = sells.trim();
+    if (what.length < 2) return say("bad_request");
+    audioContext();
+    const mine = ++visit.current;
+    setProblem("");
+    setCallSaid([]);
+    setCallStage("connecting");
+    setPhase("call");
+    const shop = live.current!;
+    shop.sign = what;
+    void loadFonts(fonts.current!, what);
+    shop.raise();
+    shop.enter(WHO);
+    try {
+      const started = await startLiveCall(what, price, language, {
+        onSaid: (said) => {
+          if (mine === visit.current) setCallSaid((old) => [...old, said]);
+        },
+        onState: (next) => {
+          if (mine !== visit.current || next === "error") return;
+          setCallStage((old) => (old === "ended" ? old : next));
+        },
+      });
+      if (mine !== visit.current) {
+        await started.stop().catch(() => undefined);
+        return;
+      }
+      call.current = started;
+    } catch (error) {
+      if (mine !== visit.current) return;
+      shop.drop();
+      if (wide()) shop.peek(WHO);
+      setPhase("shut");
+      if (error instanceof DOMException && error.name === "NotAllowedError") say("mic_denied");
+      else if (error instanceof DOMException && error.name === "NotFoundError") say("mic_missing");
+      else say("call_failed");
+    }
+  }
+
+  async function endCall() {
+    const active = call.current;
+    call.current = null;
+    setCallStage("ended");
+    await active?.stop().catch(() => undefined);
+  }
+
+  function leaveCall() {
+    void endCall();
+    closeShop();
+  }
+
+  async function reelFromCall(doubt: string) {
+    await endCall();
+    closeShop();
+    await openShop(sells, doubt);
+  }
+
+  const talking = phase !== "shut" && phase !== "film" && phase !== "call";
   const status = {
     shut: "",
     coming: t.coming,
@@ -466,6 +580,7 @@ export function Shop() {
     recording: `${seconds} / ${MAX_ANSWER_SECONDS}`,
     thinking: t.thinking,
     film: t.ready,
+    call: t.onCall,
   }[phase];
 
   return (
@@ -499,7 +614,54 @@ export function Shop() {
             </div>
           </div>
         )}
-      </div>
+        {phase === "call" && (
+          <div className={styles.call}>
+            <p role="status">
+              {problem ||
+                (callStage === "connecting"
+                  ? t.calling
+                  : callStage === "speaking"
+                    ? t.callShe
+                    : callStage === "listening"
+                      ? t.callYou
+                      : callStage === "ended"
+                        ? t.callEnded
+                        : t.onCall)}
+            </p>
+            {callStage !== "ended" ? (
+              <button className={styles.mic} data-on="true" disabled={callStage === "connecting"} onClick={() => void endCall()}>
+                {t.hangUp}
+              </button>
+            ) : (
+              <button className={styles.mic} onClick={leaveCall}>{t.callBack}</button>
+            )}
+          {phase === "call" && callSaid.length > 0 && (
+            <section className={styles.heard} aria-live="polite">
+              <h2>{t.callHeard}</h2>
+              <ol>
+                {callSaid.map((line, i) => (
+                  <li key={i} data-by={line.by}>{line.text}</li>
+                ))}
+              </ol>
+              {callStage === "ended" && callSaid.some((line) => line.by === "customer") && (
+                <>
+                  <p>{t.callPick}</p>
+                  <div className={styles.examples}>
+                    {callSaid.filter((line) => line.by === "customer").map((line, i) => (
+                      <button key={i} type="button" onClick={() => void reelFromCall(line.text.slice(0, 120))}>
+                        {line.text}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </section>
+          )}
+  
+          </div>
+        )}
+  
+        </div>
 
       {phase === "shut" && (
         <section className={styles.intro}>
@@ -565,6 +727,15 @@ export function Shop() {
               ))}
             </select>
             <button className={styles.main} disabled={reading || saying !== ""}>{t.open}</button>
+            <button
+              type="button"
+              className={styles.live}
+              disabled={reading || saying !== ""}
+              onClick={() => (liveReady ? void takeCall() : say("call_unset"))}
+            >
+                {t.live}
+              <small>{t.liveWhy}</small>
+            </button>
             <p role="alert" className={styles.problem}>{problem}</p>
           </form>
           <p className={styles.small}>{t.noFace}</p>
@@ -650,6 +821,44 @@ export function Shop() {
             </button>
           )}
           <p role="alert" className={styles.problem}>{problem}</p>
+
+          {(coaching || advice) && (
+            <div className={styles.hooks}>
+              <h3>{t.hooks}</h3>
+              {coaching && !advice ? (
+                <p className={styles.why}>{t.coachWait}</p>
+              ) : advice ? (
+                <>
+                  <div className={styles.styles} role="group" aria-label={t.hooks}>
+                    <button type="button" aria-pressed={style === ""} onClick={() => setStyle("")}>{t.hookFirst}</button>
+                    {advice.hooks.map((hook) => (
+                      <button key={hook.style} type="button" aria-pressed={style === hook.style} onClick={() => setStyle(hook.style)}>
+                        {hook.style === "trust" ? t.hookTrust : hook.style === "punchy" ? t.hookPunchy : t.hookPrice}
+                        <small>{hook.hook}</small>
+                      </button>
+                    ))}
+                  </div>
+                  <p className={styles.coach}><b>{t.coach}.</b> {advice.coach}</p>
+                  {advice.tomorrow.length > 0 && !dubbed && (
+                    <>
+                      <h3>{t.tomorrow}</h3>
+                      <div className={styles.examples}>
+                        {advice.tomorrow.map((doubt) => (
+                          <button key={doubt} type="button" onClick={() => {
+                            const goods = sells;
+                            closeShop();
+                            void openShop(goods, doubt);
+                          }}>
+                            {doubt}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </>
+              ) : null}
+            </div>
+          )}
 
           {words && (
             <div className={styles.caption}>
