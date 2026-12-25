@@ -8,7 +8,7 @@ import { captions, evenRows, guessWords, layOut, loudness, momentAt, RATE, timeW
 import { level, trim } from "../src/lib/sound";
 import { act } from "../src/lib/server/acting";
 import { insist, openingLine, subtitles } from "../src/lib/server/customer";
-import { SarvamError, dictate } from "../src/lib/server/sarvam";
+import { SarvamError, dictate, translate } from "../src/lib/server/sarvam";
 import { open, openJob, seal, sealJob, type TalkState } from "../src/lib/server/state";
 
 const answer = "नहीं मैडम, काली पड़े तो मुफ़्त में पॉलिश कर दूँगा।";
@@ -127,6 +127,16 @@ describe("the second language", () => {
     expect(sent.every((b) => b.source_language_code === "en-IN" && b.output_script === "fully-native")).toBe(true);
     // Nobody asked the owner whether they are a man or a woman.
     expect(sent.map((b) => b.speaker_gender)).toEqual(["Female", undefined, "Female", undefined, "Female"]);
+  });
+});
+
+describe("a translated line", () => {
+  it("joins endings that came with a hyphen", async () => {
+    const back = (text: string) => vi.stubGlobal("fetch", async () => Response.json({ translated_text: text }));
+    back("ह्या साडी-चा रंग बार-बार जाईल का?");
+    expect(await translate("-", "mr-IN")).toBe("ह्या साडीचा रंग बार-बार जाईल का?");
+    back("T-shirt শাড়ি-গুলো");
+    expect(await translate("-", "bn-IN")).toBe("T-shirt শাড়িগুলো");
   });
 });
 

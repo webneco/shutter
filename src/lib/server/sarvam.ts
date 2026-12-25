@@ -142,6 +142,12 @@ export async function think<T>(options: {
 
 const Translation = z.object({ translated_text: z.string() });
 
+/** Mayura hangs endings on borrowed words with a hyphen ("साडी-चा"), which nobody writes. "बार-बार" keeps its own. */
+const joinEndings = (line: string) =>
+  line.replace(/([\p{L}\p{M}]+)-([\p{L}\p{M}]{1,6})(?![\p{L}\p{M}])/gu, (whole, word: string, ending: string) =>
+    /[a-z]/i.test(whole) || word === ending ? whole : word + ending,
+  );
+
 /** Mayura: a line of plain English in the everyday speech of another language, all in its own script. */
 export async function translate(line: string, to: Language, by?: Who): Promise<string> {
   const data = await call(
@@ -159,7 +165,7 @@ export async function translate(line: string, to: Language, by?: Who): Promise<s
       }),
     10_000,
   );
-  return parse("translate", Translation, data).translated_text.trim();
+  return joinEndings(parse("translate", Translation, data).translated_text.trim());
 }
 
 const Speech = z.object({ audios: z.array(z.string()).min(1) });

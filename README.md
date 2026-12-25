@@ -31,7 +31,7 @@ It works in 11 languages: Hindi, Marathi, English, Gujarati, Tamil, Telugu, Kann
 | Sarvam 105B | Thinks as the customer: what to doubt, when to give in, and the words for the post |
 | Prism | Weighs every line she could say, for sense and for how real it sounds, and the best one is spoken. A rule can catch a made-up price; it can't catch a line that makes no sense |
 | Dictate | Turns the owner's spoken words about the goods into a clean name and a price, so nobody has to type |
-| Mayura | Carries the talk into a second Indian language under the captions, so a Marathi shop also reaches people who read Tamil. Sarvam 105B first writes the talk in plain English with the whole talk in view, because one short line of street speech on its own is easy to take the wrong way |
+| Mayura | Carries the talk into a second Indian language under the captions, and the words of a dubbed video into its language, so a Marathi shop also reaches people who read Tamil. Sarvam 105B first writes the talk in plain English with the whole talk in view, because one short line of street speech on its own is easy to take the wrong way |
 | Document AI | Reads the items and prices off a photo of the rate card, in any script, so the talk is about the owner's own goods and the price tag in the video is the real one |
 | Content Studio | Dubs the finished talk into another language. The owner keeps their own voice, so a Hindi shop can speak Tamil to its buyers there. The app cuts the dub back into lines and writes its captions (`src/lib/dub.ts`) |
 | Bulbul | Gives the customer her voice. With a voice model that takes stage directions, she acts the line: confused, cross, a laugh, a sigh (`src/lib/server/acting.ts`) |
