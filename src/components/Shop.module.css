@@ -544,3 +544,84 @@
     color: var(--blue);
   }
 }
+
+/* Closed under the form: Cowork can remind the owner every morning. */
+.cowork {
+  margin-top: 1.25rem;
+  padding: 0.25rem 1.125rem;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 18px;
+}
+.cowork summary {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cowork[open] {
+  padding-bottom: 1.125rem;
+}
+.cowork p {
+  margin-top: 0.25rem;
+}
+.cowork ol {
+  margin: 0.625rem 0 1rem;
+  padding-left: 1.25rem;
+  font-size: 1rem;
+}
+.cowork li + li {
+  margin-top: 0.25rem;
+}
+.cowork label {
+  display: block;
+  margin-top: 0.875rem;
+  font-weight: 700;
+}
+.cowork input,
+.cowork textarea {
+  width: 100%;
+  padding: 0.625rem 0.75rem;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 1rem;
+}
+.cowork textarea {
+  resize: none;
+}
+.copyRow {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.375rem;
+}
+.copyRow button,
+.copyPrompt {
+  min-height: 44px;
+  padding: 0 0.875rem;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: none;
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+.copyPrompt {
+  margin-top: 0.5rem;
+}
+.openCowork {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  margin-top: 1rem;
+  border-radius: 12px;
+  background: var(--blue);
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+.cowork :focus-visible {
+  outline-color: var(--blue-light);
+}
