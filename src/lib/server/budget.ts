@@ -5,11 +5,12 @@ import { getCache } from "@vercel/functions";
  * through Vercel's Runtime Cache. Two requests at the same moment can count as one, so treat the
  * limit as close, not exact.
  */
-const PER_TALK = { talk: 1, answer: 3 } as const;
+/** Reading a rate card costs more than a whole talk, and one card serves many talks. */
+const PER_TALK = { talk: 1, answer: 3, card: 0.25 } as const;
 
 export function dailyLimit(step: keyof typeof PER_TALK): number {
   const talks = Number(process.env.DAILY_TALKS);
-  return (Number.isInteger(talks) && talks > 0 ? talks : 200) * PER_TALK[step];
+  return Math.ceil((Number.isInteger(talks) && talks > 0 ? talks : 200) * PER_TALK[step]);
 }
 
 /** The day turns over at midnight in India, not at midnight UTC. */

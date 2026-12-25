@@ -1,13 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { Item } from "@/lib/card";
 import { LANGUAGES, type Language } from "@/lib/languages";
+import { shrink } from "@/lib/photo";
 import { Mic, MicError, MAX_ANSWER_SECONDS, audioContext, openAnswer, openLine, toWav } from "@/lib/sound";
 import type { Video } from "@/lib/scene/export";
 import type { Fonts } from "@/lib/scene/frame";
 import { LiveShop } from "@/lib/scene/live";
 import { RATE, guessWords, layOut, timeWords, type Film, type Spoken } from "@/lib/scene/timeline";
-import { TalkError, askForPost, askForSubtitles, callCustomer, sendAnswer } from "@/lib/talk";
+import { TalkError, askForPost, askForSubtitles, callCustomer, readCard, sendAnswer } from "@/lib/talk";
 import type { CustomerLine, Post, Who } from "@/lib/types";
 import { PROBLEMS, WORDS, type Tongue } from "@/lib/words";
 import styles from "./Shop.module.css";
@@ -49,6 +51,10 @@ export function Shop() {
   const [tongue, setTongue] = useState<Tongue>("en");
   const [phase, setPhase] = useState<Phase>("shut");
   const [sells, setSells] = useState("");
+  const [price, setPrice] = useState("");
+  /** What the rate card photo holds. */
+  const [items, setItems] = useState<Item[]>([]);
+  const [reading, setReading] = useState(false);
   const [language, setLanguage] = useState<Language>("hi-IN");
   const [problem, setProblem] = useState("");
   const [lines, setLines] = useState<Spoken[]>([]);
@@ -132,6 +138,28 @@ export function Shop() {
     setPhase("shut");
   }
 
+  function choose(item: Item) {
+    setProblem("");
+    setSells(item.name);
+    setPrice(item.price);
+  }
+
+  async function openCard(file: File | undefined) {
+    if (!file || reading) return;
+    setProblem("");
+    setReading(true);
+    try {
+      const found = await readCard(await shrink(file));
+      setItems(found);
+      choose(found[0]!);
+    } catch (error) {
+      if (error instanceof TalkError) say(error.problem);
+      else say("card_unread");
+    } finally {
+      setReading(false);
+    }
+  }
+
   async function openShop(goods = sells) {
     const what = goods.trim();
     if (what.length < 2) return say("bad_request");
@@ -146,7 +174,7 @@ export function Shop() {
     void loadFonts(fonts.current!, what);
     shop.raise();
     try {
-      const started = await callCustomer(what, language, WHO);
+      const started = await callCustomer(what, price, language, WHO);
       const line = await customerSpoken(started.line);
       await loadFonts(fonts.current!, line.text);
       if (mine !== visit.current) return;
@@ -292,13 +320,13 @@ export function Shop() {
         return translated ? { ...line, second: timeWords(translated, line.words, line.samples.length / RATE) } : line;
       }),
     );
-    return { who: WHO, segments, duration, hook: post?.hook ?? "", shop: shopName.trim(), sells, photo, label: t.tag };
-  }, [lines, post, second, secondLines, shopName, sells, photo, t.tag]);
+    return { who: WHO, segments, duration, hook: post?.hook ?? "", shop: shopName.trim(), sells, price, photo, label: t.tag };
+  }, [lines, post, second, secondLines, shopName, sells, price, photo, t.tag]);
 
   useEffect(() => {
     if (phase !== "film" || lines.length === 0) return;
     const made = film();
-    void loadFonts(fonts.current!, `${made.shop}${made.label}${made.sells}`).then(() => live.current?.showFilm(made));
+    void loadFonts(fonts.current!, `${made.shop}${made.label}${made.sells}₹0123456789,.`).then(() => live.current?.showFilm(made));
     setVideo((old) => {
       if (old) URL.revokeObjectURL(old.url);
       return null;
@@ -407,14 +435,32 @@ export function Shop() {
             }}
           >
             <label htmlFor="sells">{t.sells}</label>
-            <input id="sells" value={sells} maxLength={60} placeholder={t.sellsHint} autoComplete="off" onChange={(e) => setSells(e.target.value)} />
+            <input id="sells" value={sells} maxLength={60} placeholder={t.sellsHint} autoComplete="off" onChange={(e) => {
+                setSells(e.target.value);
+                setPrice("");
+              }}
+            />
             <div className={styles.examples}>
-              {t.examples.map((example) => (
-                <button key={example} type="button" aria-pressed={sells === example} onClick={() => setSells(example)}>
-                  {example}
+              {(items.length > 0 ? items : t.examples.map((name) => ({ name, price: "" }))).map((item) => (
+                <button key={item.name} type="button" aria-pressed={sells === item.name} onClick={() => choose(item)}>
+                  {item.name}
+                  {item.price && <b>₹{item.price}</b>}
                 </button>
               ))}
             </div>
+            <label className={styles.card} aria-busy={reading}>
+              {reading ? t.cardReading : items.length > 0 ? t.cardAgain : t.card}
+              {!reading && <small>{items.length > 0 ? t.cardPick : t.cardWhy}</small>}
+              <input
+                type="file"
+                accept="image/*"
+                disabled={reading}
+                onChange={(e) => {
+                  void openCard(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
             <label htmlFor="language">{t.language}</label>
             <select id="language" value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
               {LANGUAGES.map((l) => (
@@ -423,7 +469,7 @@ export function Shop() {
                 </option>
               ))}
             </select>
-            <button className={styles.main}>{t.open}</button>
+            <button className={styles.main} disabled={reading}>{t.open}</button>
             <p role="alert" className={styles.problem}>{problem}</p>
           </form>
           <p className={styles.small}>{t.noFace}</p>

@@ -36,7 +36,12 @@ function wav(seconds, hz) {
   return out;
 }
 
+const CARD = { items: [{ name: "चांदी की पायल", price: "₹ १,२००/-" }, { name: "बिछिया जोड़ी", price: "450" }, { name: "अंगूठी", price: null }] };
+
 const routes = {
+  "/doc-ai/v1/job/extract": () => ({ job_id: "mock", status: "pending" }),
+  "/doc-ai/v1/job/mock/status": () => ({ status: "completed" }),
+  "/doc-ai/v1/job/mock/results": () => ({ result: CARD }),
   "/speech-to-text": () => ({
     transcript: ANSWER,
     words: ANSWER.split(" ").map((text, i) => ({ text, start: 0.1 + i * 0.3, end: 0.38 + i * 0.3 })),

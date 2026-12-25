@@ -92,7 +92,7 @@
 .result input + label {
   margin-top: 1rem;
 }
-.ask input,
+.ask input:not([type="file"]),
 .ask select,
 .result select,
 .result input:not([type="file"]) {
@@ -124,6 +124,10 @@
   background: #e4ebfa;
   color: var(--blue-deep);
   font-weight: 600;
+}
+.examples b {
+  margin-left: 0.5rem;
+  font-weight: 800;
 }
 .examples button[aria-pressed="true"] {
   background: var(--blue);
@@ -261,7 +265,8 @@
   flex: 1 1 9rem;
 }
 .plain,
-.photo {
+.photo,
+.card {
   display: grid;
   place-items: center;
   min-height: 52px;
@@ -275,6 +280,16 @@
   text-decoration: none;
   cursor: pointer;
 }
+.ask .card {
+  display: grid;
+  margin-bottom: 1.125rem;
+  padding-block: 0.625rem;
+  border-style: dashed;
+  background: #fff3cf;
+}
+.ask .card[aria-busy="true"] {
+  cursor: progress;
+}
 .result .photo {
   display: grid;
   margin-bottom: 1.125rem;
@@ -284,17 +299,20 @@
   border-style: dashed;
   background: #fff3cf;
 }
-.photo small {
+.photo small,
+.card small {
   font-size: 0.9375rem;
   font-weight: 500;
 }
-.photo input {
+.photo input,
+.card input {
   position: absolute;
   width: 1px;
   height: 1px;
   opacity: 0;
 }
-.photo:focus-within {
+.photo:focus-within,
+.card:focus-within {
   outline: 3px solid var(--blue-light);
   outline-offset: 3px;
 }

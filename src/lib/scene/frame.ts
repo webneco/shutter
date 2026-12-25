@@ -184,6 +184,25 @@ function drawTag(ctx: Ctx, text: string, fonts: Fonts, y: number) {
   ctx.fillText(text, 80, y + 36);
 }
 
+/** The price off the rate card, on a tag that hangs from the signboard. */
+function drawPrice(ctx: Ctx, price: string, fonts: Fonts, y: number) {
+  const text = `₹${Number(price).toLocaleString("en-IN")}`;
+  ctx.font = `800 64px ${fonts.text}`;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  const width = ctx.measureText(text).width + 96;
+  const x = 1020 - width;
+  ctx.fillStyle = YELLOW;
+  ctx.beginPath();
+  ctx.roundRect(x, y, width, 104, [0, 0, 18, 18]);
+  ctx.fill();
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.arc(x + 32, y + 52, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillText(text, x + 62, y + 58);
+}
+
 /** Bars that move with the owner's own voice, where the photo would be. */
 function drawVoice(ctx: Ctx, loud: Float32Array, within: number, show: number) {
   const bars = 11;
@@ -226,6 +245,7 @@ export function drawFilm(ctx: Ctx, film: Film, time: number, fonts: Fonts) {
 
   const under = drawSign(ctx, film.hook || film.shop || film.sells, fonts);
   drawTag(ctx, [film.shop, film.label].filter(Boolean).join("  |  "), fonts, under);
+  if (film.price) drawPrice(ctx, film.price, fonts, under);
   const shown = captions(segment.words);
   const caption = shown.find((c) => within >= c.start && within < c.end) ?? shown.at(-1);
   if (!caption) return;

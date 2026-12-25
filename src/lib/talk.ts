@@ -1,3 +1,4 @@
+import type { Item } from "./card";
 import type { Language } from "./languages";
 import type { Problem } from "./server/http";
 import type { Post, Subtitles, TalkAnswered, TalkStarted, Who } from "./types";
@@ -20,10 +21,10 @@ async function send<T>(path: string, init: RequestInit): Promise<T> {
   return body as T;
 }
 
-export const callCustomer = (sells: string, language: Language, who: Who) =>
+export const callCustomer = (sells: string, price: string, language: Language, who: Who) =>
   send<TalkStarted>("/api/talk", {
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ sells, language, who }),
+    body: JSON.stringify({ sells, price: price || undefined, language, who }),
   });
 
 export function sendAnswer(state: string, audio: Blob) {
@@ -41,3 +42,9 @@ export const askForSubtitles = (state: string, to: Language) =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ state, to }),
   }).then((s) => s.lines);
+
+export function readCard(photo: Blob) {
+  const form = new FormData();
+  form.set("photo", photo, "card.jpg");
+  return send<{ items: Item[] }>("/api/card", { body: form }).then((card) => card.items);
+}

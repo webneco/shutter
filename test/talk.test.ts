@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanItems, plainPrice } from "../src/lib/card";
 import { MOODS } from "../src/lib/types";
 import { newNumbers, wasSaid } from "../src/lib/grounding";
 import { captions, evenRows, guessWords, layOut, loudness, momentAt, RATE, timeWords, type Spoken } from "../src/lib/scene/timeline";
@@ -23,6 +24,24 @@ describe("the customer reacts to what was said", () => {
   it("spots a price nobody mentioned", () => {
     expect(newNumbers("500 रुपये में?", answer)).toEqual(["500"]);
     expect(newNumbers("500 रुपये में?", "ये 500 का है")).toEqual([]);
+  });
+});
+
+describe("a rate card", () => {
+  it("turns a price as shops write it into plain digits", () => {
+    expect(["₹ १,२००/-", "Rs. 450", "रु. 80", "120.00", 60].map(plainPrice)).toEqual(["1200", "450", "80", "120", "60"]);
+    expect(plainPrice("௧௨௦")).toBe("120");
+  });
+  it("leaves the price out when there is no single clear one", () => {
+    expect(["40/70", "", null, "0", "पूछें", "₹"].map(plainPrice)).toEqual(["", "", "", "", "", ""]);
+  });
+  it("keeps real names, once each", () => {
+    const row = (name: string | null, price = "10") => ({ name, price });
+    expect(cleanItems({ items: [row("समोसा"), row(" समोसा "), row("12"), row(null), null, row("चाय", "x")] })).toEqual([
+      { name: "समोसा", price: "10" },
+      { name: "चाय", price: "" },
+    ]);
+    expect(cleanItems({ items: null })).toEqual([]);
   });
 });
 

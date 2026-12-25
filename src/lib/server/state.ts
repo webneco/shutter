@@ -8,6 +8,8 @@ import { LANGUAGE_CODES } from "@/lib/languages";
  */
 const State = z.object({
   sells: z.string(),
+  /** Rupees, from the owner's rate card. */
+  price: z.string().optional(),
   language: z.enum(LANGUAGE_CODES),
   who: z.enum(["aunty", "uncle"]),
   turns: z.array(z.object({ asked: z.string(), answered: z.string() })),

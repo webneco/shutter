@@ -3,7 +3,7 @@ import { SarvamError } from "./sarvam";
 
 /** The phone turns these codes into words in the owner's own interface language. */
 export type Problem =
-  | "no_key" | "slow_down" | "day_full" | "busy" | "bad_audio" | "too_long" | "expired" | "bad_request" | "broken";
+  | "no_key" | "slow_down" | "day_full" | "busy" | "bad_audio" | "too_long" | "expired" | "bad_request" | "card_unread" | "broken";
 
 export function fail(problem: Problem, status: number) {
   return NextResponse.json({ problem }, { status, headers: { "Cache-Control": "no-store" } });
@@ -16,6 +16,7 @@ export function failFrom(error: unknown) {
     if (error.status === 429) return fail("busy", 503);
     if (error.status === 402) return fail("day_full", 503);
     if (error.status === 401 || error.status === 403) return fail("no_key", 503);
+    if (error.step === "read" && [400, 415, 422].includes(error.status)) return fail("card_unread", 422);
     if (error.status === 400 && error.step === "hear") return fail("bad_audio", 422);
     return fail("broken", 502);
   }

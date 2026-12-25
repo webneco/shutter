@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { PRICE } from "@/lib/card";
 import { LANGUAGE_CODES } from "@/lib/languages";
 import { withinBudget } from "@/lib/server/budget";
 import { openingLine } from "@/lib/server/customer";
@@ -11,6 +12,7 @@ export const maxDuration = 60;
 
 const Body = z.object({
   sells: z.string().trim().min(2).max(60),
+  price: z.string().regex(PRICE).optional(),
   language: z.enum(LANGUAGE_CODES),
   who: z.enum(["aunty", "uncle"]),
 });

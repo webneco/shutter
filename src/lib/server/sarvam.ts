@@ -1,10 +1,11 @@
 import { z } from "zod";
+import { CARD_FORM, CardRead } from "@/lib/card";
 import type { Language } from "@/lib/languages";
 import type { Who } from "@/lib/types";
 
 const baseUrl = () => process.env.SARVAM_BASE_URL || "https://api.sarvam.ai";
 
-type Step = "hear" | "think" | "speak" | "translate";
+type Step = "hear" | "think" | "speak" | "translate" | "read";
 
 export class SarvamError extends Error {
   constructor(
@@ -192,4 +193,39 @@ export async function speak({ acted, ...line }: Speaking & { acted?: string }): 
     }
   }
   return say("bulbul:v4-flash", line, 30_000);
+}
+
+const Job = z.object({ job_id: z.string().regex(/^[\w-]+$/), status: z.string() });
+const CARD_WAIT_MS = 45_000;
+const LOOK_AGAIN_MS = 700;
+
+/** Document AI: the items and prices on a photo of a rate card. It works as a job, so this waits for it to end. */
+export async function readCard(photo: Blob): Promise<z.infer<typeof CardRead>> {
+  const began = performance.now();
+  const job = parse(
+    "read",
+    Job,
+    await call(
+      "read",
+      "/doc-ai/v1/job/extract",
+      () => {
+        const form = new FormData();
+        form.set("file", photo, "card.jpg");
+        form.set("schema", JSON.stringify(CARD_FORM));
+        form.set("output_format", "json");
+        return { method: "POST", body: form };
+      },
+      20_000,
+    ),
+  );
+  let { status } = job;
+  while (!["completed", "partially_completed"].includes(status)) {
+    if (["failed", "rejected"].includes(status)) throw new SarvamError("read", 422);
+    if (performance.now() - began > CARD_WAIT_MS) throw new SarvamError("read", 504);
+    await new Promise((r) => setTimeout(r, LOOK_AGAIN_MS));
+    ({ status } = parse("read", Job.pick({ status: true }), await call("read", `/doc-ai/v1/job/${job.job_id}/status`, () => ({}), 10_000)));
+  }
+  const done = await call("read", `/doc-ai/v1/job/${job.job_id}/results`, () => ({}), 10_000);
+  console.info("card read", `${Math.round(performance.now() - began)}ms`);
+  return parse("read", z.object({ result: CardRead }), done).result;
 }

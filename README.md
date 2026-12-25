@@ -14,7 +14,7 @@ Built for the Sarvam Year-End Hackathon, December 2026. Track: Post More Online.
 
 ## How a talk works
 
-1. The owner says what they sell and raises the shutter.
+1. The owner says what they sell and raises the shutter. Or they add a photo of their rate card and pick an item, and the customer argues over its real price.
 2. The customer asks the doubt that buyers of those goods really have.
 3. The owner answers aloud, as they would at the counter.
 4. The customer picks up the owner's own words and doubts them again.
@@ -30,12 +30,13 @@ It works in 11 languages: Hindi, Marathi, English, Gujarati, Tamil, Telugu, Kann
 | Saaras | Writes the owner's answer down, and times every word both of them say for the captions |
 | Sarvam 105B | Thinks as the customer: what to doubt, when to give in, and the words for the post |
 | Mayura | Carries the talk into a second Indian language under the captions, so a Marathi shop also reaches people who read Tamil. Sarvam 105B first writes the talk in plain English with the whole talk in view, because one short line of street speech on its own is easy to take the wrong way |
+| Document AI | Reads the items and prices off a photo of the rate card, in any script, so the talk is about the owner's own goods and the price tag in the video is the real one |
 | Bulbul | Gives the customer her voice. With a voice model that takes stage directions, she acts the line: confused, cross, a laugh, a sigh (`src/lib/server/acting.ts`) |
 
 ## How it stays honest
 
 - The model must name the words it doubts, and the server checks that the owner really said them (`src/lib/grounding.ts`).
-- The customer never praises the shop and never says a price nobody mentioned.
+- The customer never praises the shop and never says a price nobody mentioned. A price comes only from the owner or their rate card, and an unclear one ("40/70") is left out.
 - The video marks the customer as an AI voice.
 
 ## Run it
@@ -48,7 +49,7 @@ npm run dev
 
 Without a key: `npm run mock:sarvam` in one terminal, then `SARVAM_API_KEY=test SARVAM_BASE_URL=http://localhost:4010 npm run dev` in another.
 
-`npm test` checks the quote check, the signed talk, the translated lines, caption timing and sound clean-up.
+`npm test` checks the quote check, rate card prices, the signed talk, the translated lines, caption timing and sound clean-up.
 
 ## Where things are
 
@@ -61,7 +62,7 @@ Without a key: `npm run mock:sarvam` in one terminal, then `SARVAM_API_KEY=test 
 
 ## What is kept
 
-The server keeps no talk, only a count of the day's customers. The talk travels with the phone, signed so it can't be edited. The owner's answer goes to Sarvam to be written down. The photo and the finished video never leave the phone unless the owner shares them.
+The server keeps no talk, only a count of the day's customers. The talk travels with the phone, signed so it can't be edited. The owner's answer goes to Sarvam to be written down. A rate card photo is made smaller, loses its place and date, and goes to Sarvam to be read; the server doesn't keep it. The photo of the goods and the finished video never leave the phone unless the owner shares them.
 
 ## License
 

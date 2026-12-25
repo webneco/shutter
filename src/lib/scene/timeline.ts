@@ -24,6 +24,8 @@ export type Film = {
   hook: string;
   shop: string;
   sells: string;
+  /** Rupees, shown as a tag. Empty when there is none. */
+  price: string;
   photo: ImageBitmap | null;
   label: string;
 };
