@@ -31,7 +31,7 @@ export async function makeVideo(film: Film, fonts: Fonts, onProgress: (done: num
     format: new media.Mp4OutputFormat({ fastStart: "in-memory" }),
     target: new media.BufferTarget(),
   });
-  const picture = new media.CanvasSource(canvas, { codec: "avc", quality: new media.Quality(PICTURE_BITS) });
+  const picture = new media.CanvasSource(canvas, { codec: "avc", quality: new media.Quality({ bitrate: PICTURE_BITS }) });
   const sound = new media.AudioBufferSource({ codec: "aac", quality: media.QUALITY_HIGH });
   output.addVideoTrack(picture, { frameRate: FPS });
   output.addAudioTrack(sound);
