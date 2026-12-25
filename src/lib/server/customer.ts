@@ -314,7 +314,7 @@ function inEnglish(state: TalkState, talk: Said[]): Promise<string[]> {
         name: "subtitles",
         // One named slot per line, because a list comes back a line short when two lines sound alike.
         schema: z.object(Object.fromEntries(talk.map((_, i) => [`subtitle${i + 1}`, Meant]))),
-        temperature: 0.3,
+        temperature: 0.1,
         limit: 3000,
         system: `You write English subtitles for a short video of a customer and a shopkeeper talking in ${name} at a shop counter in India. The talk was written down by a machine, so a word may be misspelt or misheard: go by what the whole talk makes clear.
 Fill "subtitle1" to "subtitle${talk.length}", one for each numbered line of the talk, even when two lines say the same. For each:
