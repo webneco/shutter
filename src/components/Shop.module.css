@@ -215,7 +215,7 @@
   cursor: pointer;
 }
 .side button:disabled {
-  visibility: hidden;
+  display: none;
 }
 
 /* What was said, for screen readers on a phone and in plain sight on a laptop. */
