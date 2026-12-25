@@ -32,3 +32,6 @@ export type TalkAnswered = {
   /** True once the customer has given in. */
   last: boolean;
 };
+
+/** How far a dub is, 0 to 1, and what is said in it once it is done. */
+export type DubLook = { progress: number; cues: { text: string; start: number; end: number }[] | null };

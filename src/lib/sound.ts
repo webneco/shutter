@@ -132,6 +132,15 @@ export async function openAnswer(recording: Blob): Promise<Float32Array<ArrayBuf
   return level(samples.slice(0, (MAX_ANSWER_SECONDS + 2) * RATE));
 }
 
+/** Cuts the quiet off both ends, and says how many seconds came off the front. */
+export function cutOut(samples: Float32Array<ArrayBuffer>): { samples: Float32Array<ArrayBuffer>; cut: number } {
+  const found = edges(samples, RATE);
+  return found ? { samples: samples.slice(...found), cut: found[0] / RATE } : { samples: new Float32Array(0), cut: 0 };
+}
+
+/** A whole sound file as 48 kHz mono. */
+export const openSound = async (file: Blob) => clean(await decode(await file.arrayBuffer()));
+
 /** The customer's clip, ready to play. `cut` is how many seconds came off the front. */
 export async function openLine(base64: string): Promise<{ samples: Float32Array<ArrayBuffer>; cut: number }> {
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
@@ -146,9 +155,8 @@ export function toBuffer(samples: Float32Array<ArrayBuffer>): AudioBuffer {
   return buffer;
 }
 
-/** 16 kHz, 16-bit mono WAV, the format Saaras works best with. */
-export async function toWav(samples: Float32Array<ArrayBuffer>): Promise<Blob> {
-  const rate = 16_000;
+/** 16-bit mono WAV, at the 16 kHz Saaras works best with unless told otherwise. */
+export async function toWav(samples: Float32Array<ArrayBuffer>, rate = 16_000): Promise<Blob> {
   const offline = new OfflineAudioContext(1, Math.ceil((samples.length / RATE) * rate), rate);
   const source = offline.createBufferSource();
   source.buffer = toBuffer(samples);

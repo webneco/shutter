@@ -343,6 +343,10 @@
   outline: 3px solid var(--blue-light);
   outline-offset: 3px;
 }
+.why {
+  margin-top: 0.625rem;
+  font-size: 0.9375rem;
+}
 .caption {
   margin-top: 1.5rem;
   padding-top: 1.25rem;

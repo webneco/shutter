@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanItems, plainPrice } from "../src/lib/card";
+import { cutLines, joinLines, readCues } from "../src/lib/dub";
 import { MOODS } from "../src/lib/types";
 import { mixesLanguages } from "../src/lib/languages";
 import { newNumbers, wasSaid } from "../src/lib/grounding";
@@ -8,7 +9,7 @@ import { level, trim } from "../src/lib/sound";
 import { act } from "../src/lib/server/acting";
 import { insist, openingLine, subtitles } from "../src/lib/server/customer";
 import { SarvamError, dictate } from "../src/lib/server/sarvam";
-import { open, seal, type TalkState } from "../src/lib/server/state";
+import { open, openJob, seal, sealJob, type TalkState } from "../src/lib/server/state";
 
 const answer = "नहीं मैडम, काली पड़े तो मुफ़्त में पॉलिश कर दूँगा।";
 
@@ -234,6 +235,40 @@ describe("the film", () => {
     const loud = loudness(samples);
     expect(loud[3]).toBe(0);
     expect(loud.at(-3)).toBeGreaterThan(0.8);
+  });
+});
+
+describe("the dub", () => {
+  const tone = (seconds: number) => Float32Array.from({ length: seconds * RATE }, (_, i) => Math.sin(i / 20) * 0.3);
+  const lines: Spoken[] = [2, 3].map((s, i) => ({ by: i ? "owner" : "customer", text: "x", mood: "doubt", words: [], samples: tone(s) }));
+
+  it("reads subtitles with their times", () => {
+    expect(readCues("1\r\n00:00:00,350 --> 00:00:02,000\r\nஅண்ணா,\r\nஇது நல்லதா?\r\n\r\n2\r\n00:00:03,100 --> 00:01:05,900\r\nஆமா\r\n")).toEqual([
+      { text: "அண்ணா, இது நல்லதா?", start: 0.35, end: 2 },
+      { text: "ஆமா", start: 3.1, end: 65.9 },
+    ]);
+  });
+  it("gives each line its own sound and words back", () => {
+    const { samples, starts } = joinLines(lines);
+    const cues = [
+      { text: "one two", start: 0.4, end: 2.2 },
+      { text: "three", start: 3, end: 4 },
+      { text: "four", start: 4.1, end: 6 },
+    ];
+    const [first, second] = cutLines(lines, starts, cues, samples)!;
+    expect([first!.text, second!.text]).toEqual(["one two", "three four"]);
+    expect(first!.samples.length / RATE).toBeCloseTo(2, 0);
+    expect(second!.samples.length / RATE).toBeCloseTo(3, 0);
+    expect(second!.words.every((w) => w.start >= 0 && w.end <= second!.samples.length / RATE)).toBe(true);
+  });
+  it("gives up when a line came back empty", () => {
+    const { samples, starts } = joinLines(lines);
+    expect(cutLines(lines, starts, [{ text: "one", start: 0.4, end: 2 }], samples)).toBeNull();
+  });
+  it("lets only the phone that started it ask for it", () => {
+    vi.stubEnv("SARVAM_API_KEY", "test");
+    expect(openJob(sealJob("dub_1"))).toBe("dub_1");
+    expect(openJob(sealJob("dub_1").replace(/^./, "x"))).toBeNull();
   });
 });
 

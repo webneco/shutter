@@ -5,7 +5,7 @@ import type { Who } from "@/lib/types";
 
 const baseUrl = () => process.env.SARVAM_BASE_URL || "https://api.sarvam.ai";
 
-type Step = "hear" | "think" | "speak" | "translate" | "read" | "judge" | "dictate";
+type Step = "hear" | "think" | "speak" | "translate" | "read" | "judge" | "dictate" | "dub";
 
 export class SarvamError extends Error {
   constructor(
@@ -299,4 +299,75 @@ export async function dictate(audio: Blob, language: Language): Promise<z.infer<
     if (text.trim() && text.trim().split(/\s+/).length <= 5) return { name: text.replace(/[.।,!?]/g, "") };
     throw new SarvamError("dictate", 422);
   }
+}
+
+const reply = <T extends z.ZodRawShape>(data: T) => z.object({ data: z.object(data) });
+const DubJob = reply({ job_id: z.string().regex(/^[\w-]+$/), upload_url: z.url({ protocol: /^https$/ }) });
+const DubProgress = reply({ status: z.string(), progress: z.number().catch(0), error_message: z.string().nullish() });
+const DubFiles = reply({
+  exports: z.array(z.object({ export_type: z.string(), status: z.string(), download_url: z.url({ protocol: /^https$/ }).nullish() })),
+});
+
+/** Dubbing writes Odia differently from the rest of Sarvam. */
+const dubCode = (language: Language) => (language === "od-IN" ? "or-IN" : language);
+
+/** The storage links carry their own permission, so the key never goes with them. */
+async function store(url: string, init: RequestInit = {}): Promise<Response> {
+  const response = await fetch(url, { ...init, signal: AbortSignal.timeout(40_000) }).catch(() => null);
+  if (!response?.ok) {
+    console.warn("dub storage", response?.status ?? "no answer");
+    throw new SarvamError("dub", 502);
+  }
+  return response;
+}
+
+/** Content Studio dubbing: hands over the talk and gets a job number. Both people keep their own voices. */
+export async function startDub(talk: Blob, from: Language, to: Language): Promise<string> {
+  const { data } = parse(
+    "dub",
+    DubJob,
+    await call(
+      "dub",
+      "/dubbing/jobs",
+      () =>
+        postJson({
+          src_lang: dubCode(from),
+          target_langs: [dubCode(to)],
+          export_options: ["audio", "srt"],
+          num_speakers: 2,
+          voice_cloning: true,
+          register: "classic-colloquial",
+          job_name: "shutter",
+        }),
+      20_000,
+    ),
+  );
+  await store(data.upload_url, { method: "PUT", body: talk, headers: { "Content-Type": "audio/wav", "x-ms-blob-type": "BlockBlob" } });
+  await call("dub", `/dubbing/jobs/${data.job_id}/start`, () => ({ method: "POST" }), 20_000);
+  return data.job_id;
+}
+
+/** How far a dub is, 0 to 1. The files come a moment after the job itself ends. */
+export async function dubProgress(job: string): Promise<number> {
+  const { data } = parse("dub", DubProgress, await call("dub", `/dubbing/jobs/${job}/live-status`, () => ({}), 10_000));
+  if (["failed", "partial_failure", "deleted"].includes(data.status)) {
+    console.warn("dub ended", data.status, data.error_message);
+    throw new SarvamError("dub", 422);
+  }
+  if (data.status !== "completed") return Math.min(0.95, data.progress / 100);
+  const files = await dubFiles(job);
+  return files.audio && files.srt ? 1 : 0.97;
+}
+
+async function dubFiles(job: string): Promise<Record<string, string | undefined>> {
+  const { data } = parse("dub", DubFiles, await call("dub", `/dubbing/jobs/${job}/export-status?limit=10`, () => ({}), 10_000));
+  if (data.exports.some((e) => e.status === "failed")) throw new SarvamError("dub", 422);
+  return Object.fromEntries(data.exports.map((e) => [e.export_type, (e.status === "completed" && e.download_url) || undefined]));
+}
+
+/** One finished file of a dub: the sound, or the subtitles with their times. */
+export async function dubFile(job: string, kind: "audio" | "srt"): Promise<Response> {
+  const url = (await dubFiles(job))[kind];
+  if (!url) throw new SarvamError("dub", 404);
+  return store(url);
 }

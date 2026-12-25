@@ -1,7 +1,10 @@
 import type { Item } from "./card";
+import { DUB_RATE, cutLines, joinLines } from "./dub";
 import type { Language } from "./languages";
+import type { Spoken } from "./scene/timeline";
 import type { Problem } from "./server/http";
-import type { Post, Subtitles, TalkAnswered, TalkStarted, Who } from "./types";
+import { openSound, toWav } from "./sound";
+import type { DubLook, Post, Subtitles, TalkAnswered, TalkStarted, Who } from "./types";
 
 export class TalkError extends Error {
   constructor(readonly problem: Problem | "offline") {
@@ -9,16 +12,23 @@ export class TalkError extends Error {
   }
 }
 
-async function send<T>(path: string, init: RequestInit): Promise<T> {
+async function post(path: string, init: RequestInit): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(path, { method: "POST", ...init });
   } catch {
     throw new TalkError("offline");
   }
-  const body: unknown = await response.json().catch(() => null);
-  if (!response.ok) throw new TalkError((body as { problem?: Problem } | null)?.problem ?? "broken");
-  return body as T;
+  if (response.ok) return response;
+  const body = (await response.json().catch(() => null)) as { problem?: Problem } | null;
+  throw new TalkError(body?.problem ?? "broken");
+}
+
+async function send<T>(path: string, init: RequestInit): Promise<T> {
+  const response = await post(path, init);
+  return response.json().catch(() => {
+    throw new TalkError("broken");
+  });
 }
 
 export const callCustomer = (sells: string, price: string, language: Language, who: Who) =>
@@ -34,8 +44,8 @@ export function sendAnswer(state: string, audio: Blob) {
   return send<TalkAnswered>("/api/talk/answer", { body: form });
 }
 
-export const askForPost = (state: string) =>
-  send<Post>("/api/talk/post", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state }) });
+export const askForPost = (state: string, to?: Language) =>
+  send<Post>("/api/talk/post", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state, to }) });
 
 export const askForSubtitles = (state: string, to: Language) =>
   send<Subtitles>("/api/talk/subtitles", {
@@ -54,4 +64,43 @@ export function sayGoods(audio: Blob, language: Language) {
   form.set("audio", audio, "goods.wav");
   form.set("language", language);
   return send<{ item: Item }>("/api/say", { body: form }).then((said) => said.item);
+}
+
+const LOOK_EVERY_MS = 4000;
+const GIVE_UP_MS = 12 * 60 * 1000;
+
+/**
+ * The same talk in another language, in the voices of the two who had it.
+ * It takes minutes. A lost connection on the way is waited out, since the dub goes on without the phone.
+ */
+export async function dub(
+  state: string,
+  lines: Spoken[],
+  to: Language,
+  onProgress: (done: number) => void,
+  wanted: () => boolean,
+): Promise<Spoken[] | null> {
+  const { samples, starts } = joinLines(lines);
+  const form = new FormData();
+  form.set("state", state);
+  form.set("to", to);
+  form.set("audio", await toWav(samples, DUB_RATE), "talk.wav");
+  const { job } = await send<{ job: string }>("/api/dub", { body: form });
+  const ask = { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ job }) };
+  const began = Date.now();
+  while (wanted()) {
+    if (Date.now() - began > GIVE_UP_MS) throw new TalkError("dub_failed");
+    await new Promise((r) => setTimeout(r, LOOK_EVERY_MS));
+    const look = await send<DubLook>("/api/dub/look", ask).catch((error: TalkError) => {
+      if (error.problem === "offline" || error.problem === "busy") return null;
+      throw error;
+    });
+    if (look) onProgress(look.progress);
+    if (!look?.cues) continue;
+    const dubbed = await openSound(await (await post("/api/dub/sound", ask)).blob());
+    const cut = cutLines(lines, starts, look.cues, dubbed);
+    if (!cut) throw new TalkError("dub_failed");
+    return cut;
+  }
+  return null;
 }

@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Item } from "@/lib/card";
-import { LANGUAGES, type Language } from "@/lib/languages";
+import { LANGUAGES, languageOf, type Language } from "@/lib/languages";
 import { shrink } from "@/lib/photo";
 import { Mic, MicError, MAX_ANSWER_SECONDS, audioContext, openAnswer, openLine, toWav } from "@/lib/sound";
 import type { Video } from "@/lib/scene/export";
 import type { Fonts } from "@/lib/scene/frame";
 import { LiveShop } from "@/lib/scene/live";
 import { RATE, guessWords, layOut, timeWords, type Film, type Spoken } from "@/lib/scene/timeline";
-import { TalkError, askForPost, askForSubtitles, callCustomer, readCard, sayGoods, sendAnswer } from "@/lib/talk";
+import { TalkError, askForPost, askForSubtitles, callCustomer, dub, readCard, sayGoods, sendAnswer } from "@/lib/talk";
 import type { CustomerLine, Post, Who } from "@/lib/types";
 import { PROBLEMS, WORDS, type Tongue } from "@/lib/words";
 import styles from "./Shop.module.css";
@@ -24,6 +24,8 @@ const nameOf = (l: (typeof LANGUAGES)[number]) => (l.native === l.name ? l.name 
 
 /** Naming the goods takes a few seconds. */
 const MAX_SAY_MS = 9000;
+
+type Dub = { lines: Spoken[]; post: Post | null };
 
 type Phase = "shut" | "coming" | "asking" | "turn" | "recording" | "thinking" | "film";
 
@@ -70,6 +72,10 @@ export function Shop() {
   const [photo, setPhoto] = useState<ImageBitmap | null>(null);
   const [second, setSecond] = useState<Language | "">("");
   const [secondLines, setSecondLines] = useState<string[] | null>(null);
+  /** The language of the voices. Empty is the talk as it was. */
+  const [voices, setVoices] = useState<Language | "">("");
+  const [dubs, setDubs] = useState<Partial<Record<Language, Dub>>>({});
+  const [dubbing, setDubbing] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [video, setVideo] = useState<(Video & { url: string }) | null>(null);
@@ -128,6 +134,12 @@ export function Shop() {
     [say, t.again],
   );
 
+  function dropDubs() {
+    setVoices("");
+    setDubs({});
+    setDubbing(null);
+  }
+
   function closeShop() {
     visit.current++;
     mic.current?.release();
@@ -139,6 +151,7 @@ export function Shop() {
     setPlaying(false);
     setPost(null);
     setSecondLines(null);
+    dropDubs();
     setLines([]);
     setProblem("");
     setPhase("shut");
@@ -322,6 +335,7 @@ export function Shop() {
 
   function answerAgain() {
     state.current = before.current;
+    dropDubs();
     const kept = lines.slice(0, -2);
     const last = kept.at(-1)!;
     setLines(kept);
@@ -354,15 +368,18 @@ export function Shop() {
     };
   }, [phase, second, say]);
 
+  const dubbed = voices ? dubs[voices] : undefined;
+
   const film = useCallback((): Film => {
     const { segments, duration } = layOut(
-      lines.map((line, i) => {
-        const translated = second && secondLines?.[i];
+      (dubbed?.lines ?? lines).map((line, i) => {
+        // Voices and small captions in the same language would say everything twice.
+        const translated = second && second !== voices && secondLines?.[i];
         return translated ? { ...line, second: timeWords(translated, line.words, line.samples.length / RATE) } : line;
       }),
     );
-    return { who: WHO, segments, duration, hook: post?.hook ?? "", shop: shopName.trim(), sells, price, photo, label: t.tag };
-  }, [lines, post, second, secondLines, shopName, sells, price, photo, t.tag]);
+    return { who: WHO, segments, duration, hook: (dubbed ? dubbed.post : post)?.hook ?? "", shop: shopName.trim(), sells, price, photo, label: dubbed ? t.tagDub : t.tag };
+  }, [lines, dubbed, voices, post, second, secondLines, shopName, sells, price, photo, t.tag, t.tagDub]);
 
   useEffect(() => {
     if (phase !== "film" || lines.length === 0) return;
@@ -373,6 +390,30 @@ export function Shop() {
       return null;
     });
   }, [phase, film, lines.length]);
+
+  async function makeDub() {
+    const to = voices;
+    if (!to) return;
+    const talk = state.current;
+    const wanted = () => state.current === talk && visit.current === mine;
+    const mine = visit.current;
+    setProblem("");
+    setDubbing(0);
+    // A phone that goes to sleep stops looking in on the dub.
+    const awake = await navigator.wakeLock?.request("screen").catch(() => null);
+    try {
+      const [made, written] = await Promise.all([dub(talk, lines, to, setDubbing, wanted), askForPost(talk, to).catch(() => null)]);
+      if (!made || !wanted()) return;
+      await loadFonts(fonts.current!, `${made.map((l) => l.text).join(" ")}${written?.hook ?? ""}`);
+      setDubs((old) => ({ ...old, [to]: { lines: made, post: written } }));
+      setPlaying(false);
+    } catch (error) {
+      if (wanted()) explain(error);
+    } finally {
+      void awake?.release();
+      if (wanted()) setDubbing(null);
+    }
+  }
 
   function togglePlay() {
     if (playing) live.current!.hush();
@@ -403,7 +444,7 @@ export function Shop() {
     if (!video) return;
     const file = new File([video.blob], video.name, { type: video.blob.type });
     try {
-      await navigator.share({ files: [file], text: post?.caption });
+      await navigator.share({ files: [file], text: words?.caption });
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "AbortError")) say("broken");
     }
@@ -413,7 +454,9 @@ export function Shop() {
     typeof navigator.canShare === "function" &&
     navigator.canShare({ files: [new File([video.blob], video.name, { type: video.blob.type })] });
 
-  const translating = second !== "" && secondLines === null;
+  const translating = second !== "" && second !== voices && secondLines === null;
+  /** The words to post, in the language of the video. */
+  const words = dubbed?.post ?? post;
   const talking = phase !== "shut" && phase !== "film";
   const status = {
     shut: "",
@@ -573,7 +616,30 @@ export function Shop() {
             ))}
           </select>
 
-          {video ? (
+          <label htmlFor="voices">{t.voices}</label>
+          <select
+            id="voices"
+            value={voices}
+            disabled={dubbing !== null}
+            onChange={(e) => {
+              setProblem("");
+              setVoices(e.target.value as Language | "");
+            }}
+          >
+            <option value="">{t.voicesOwn}</option>
+            {LANGUAGES.filter((l) => l.code !== language).map((l) => (
+              <option key={l.code} value={l.code}>{nameOf(l)}</option>
+            ))}
+          </select>
+
+          {voices && !dubbed ? (
+            <>
+              <button className={styles.main} disabled={dubbing !== null} onClick={makeDub} style={{ "--done": dubbing ?? 0 } as React.CSSProperties}>
+                {dubbing === null ? `${t.dub} ${languageOf(voices).native}` : `${t.dubbing} ${Math.round(dubbing * 100)}%`}
+              </button>
+              <p className={styles.why}>{t.dubWhy}</p>
+            </>
+          ) : video ? (
             <div className={styles.row}>
               {canShare && <button className={styles.main} onClick={share}>{t.share}</button>}
               <a className={canShare ? styles.plain : styles.main} href={video.url} download={video.name}>{t.save}</a>
@@ -585,14 +651,14 @@ export function Shop() {
           )}
           <p role="alert" className={styles.problem}>{problem}</p>
 
-          {post && (
+          {words && (
             <div className={styles.caption}>
               <h3>{t.caption}</h3>
-              <p>{post.caption}</p>
+              <p>{words.caption}</p>
               <button
                 className={styles.plain}
                 onClick={() =>
-                  navigator.clipboard.writeText(post.caption).then(() => {
+                  navigator.clipboard.writeText(words.caption).then(() => {
                     setCopied(true);
                     setTimeout(() => setCopied(false), 1800);
                   })

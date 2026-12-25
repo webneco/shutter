@@ -20,10 +20,10 @@ export type TalkState = z.infer<typeof State>;
 
 const TWO_HOURS = 2 * 60 * 60 * 1000;
 
-function sign(body: string): Buffer {
+function sign(body: string, kind = "talk"): Buffer {
   const secret = process.env.SARVAM_API_KEY;
   if (!secret) throw new Error("SARVAM_API_KEY is not set");
-  return createHmac("sha256", secret).update(`talk:${body}`).digest();
+  return createHmac("sha256", secret).update(`${kind}:${body}`).digest();
 }
 
 export function seal(state: TalkState): string {
@@ -31,12 +31,26 @@ export function seal(state: TalkState): string {
   return `${body}.${sign(body).toString("base64url")}`;
 }
 
-export function open(sealed: string, now = Date.now()): TalkState | null {
+/** The signed part, or null when the signature isn't ours. */
+function trusted(sealed: string, kind?: string): string | null {
   const [body, mark] = sealed.split(".");
   if (!body || !mark) return null;
   const given = Buffer.from(mark, "base64url");
-  const expected = sign(body);
-  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
+  const expected = sign(body, kind);
+  return given.length === expected.length && timingSafeEqual(given, expected) ? body : null;
+}
+
+/** A dubbing job's number, signed so only the phone that started it can ask for it. */
+export const sealJob = (job: string) => `${Buffer.from(job).toString("base64url")}.${sign(Buffer.from(job).toString("base64url"), "dub").toString("base64url")}`;
+
+export function openJob(sealed: string): string | null {
+  const body = trusted(sealed, "dub");
+  return body && Buffer.from(body, "base64url").toString();
+}
+
+export function open(sealed: string, now = Date.now()): TalkState | null {
+  const body = trusted(sealed);
+  if (!body) return null;
   const parsed = State.safeParse(JSON.parse(Buffer.from(body, "base64url").toString()));
   if (!parsed.success || now - parsed.data.at > TWO_HOURS) return null;
   return parsed.data;

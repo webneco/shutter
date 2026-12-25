@@ -303,10 +303,10 @@ ${flavour(state.language, FLAVOUR.givein)}`,
   return voiced(state, { ...draft, mood: "satisfied" });
 }
 
-/** Words to post beside the video, taken only from what the owner said. */
-export async function writePost(state: TalkState): Promise<Post> {
+/** Words to post beside the video, taken only from what the owner said. A dubbed video gets them in its own language. */
+export async function writePost(state: TalkState, language = state.language): Promise<Post> {
   const said = [goods(state), ...state.turns.flatMap((t) => [`Customer: ${t.asked}`, `Shopkeeper: ${t.answered}`])].join("\n");
-  const { name } = languageOf(state.language);
+  const { name } = languageOf(language);
   const post = await insist(
     (reason) =>
       think({
@@ -324,7 +324,7 @@ export async function writePost(state: TalkState): Promise<Post> {
       hook.trim().endsWith("?") &&
       hook.trim().split(/\s+/).length >= 3 &&
       caption.length <= 400 &&
-      inOwnScript(hook, state.language) &&
+      inOwnScript(hook, language) &&
       newNumbers(`${hook} ${caption}`, said).length === 0
         ? { hook: tidy(hook), caption: caption.trim() }
         : null,
