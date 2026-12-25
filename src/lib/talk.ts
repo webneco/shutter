@@ -1,7 +1,7 @@
 import type { Item } from "./card";
 import type { Language } from "./languages";
 import type { Problem } from "./server/http";
-import type { Post, Said, Subtitles, TalkAnswered, TalkStarted, Who } from "./types";
+import type { Post, Subtitles, TalkAnswered, TalkStarted, Who } from "./types";
 
 export class TalkError extends Error {
   constructor(readonly problem: Problem | "offline") {
@@ -49,8 +49,9 @@ export function readCard(photo: Blob) {
   return send<{ items: Item[] }>("/api/card", { body: form }).then((card) => card.items);
 }
 
-export function sayGoods(audio: Blob) {
+export function sayGoods(audio: Blob, language: Language) {
   const form = new FormData();
   form.set("audio", audio, "goods.wav");
-  return send<Said>("/api/say", { body: form });
+  form.set("language", language);
+  return send<{ item: Item }>("/api/say", { body: form }).then((said) => said.item);
 }

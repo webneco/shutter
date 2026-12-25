@@ -1,6 +1,3 @@
-import type { Item } from "./card";
-import type { Language } from "./languages";
-
 export type Word = { text: string; start: number; end: number };
 
 export type Who = "aunty" | "uncle";
@@ -19,9 +16,6 @@ export type CustomerLine = {
   /** Saaras's times for her words. Its spelling can differ from `text`, and it is empty when it couldn't listen. */
   words: Word[];
 };
-
-/** What the owner said they sell, and the language they said it in when the shop knows it. */
-export type Said = { item: Item; language: Language | null };
 
 export type Post = { hook: string; caption: string };
 

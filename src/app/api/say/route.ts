@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
-import { cleanItems } from "@/lib/card";
+import { cleanItems, type Item } from "@/lib/card";
 import { LANGUAGE_CODES } from "@/lib/languages";
 import { withinBudget } from "@/lib/server/budget";
 import { fail, failFrom, missingKey, tooMany } from "@/lib/server/http";
 import { dictate } from "@/lib/server/sarvam";
-import type { Said } from "@/lib/types";
 
 export const maxDuration = 30;
 
@@ -18,16 +17,15 @@ export async function POST(request: Request) {
   if (tooMany(request, "say", 25)) return fail("slow_down", 429);
   const form = await request.formData().catch(() => null);
   const audio = form?.get("audio");
-  const spoken = LANGUAGE_CODES.find((code) => code === form?.get("language"));
+  const language = LANGUAGE_CODES.find((code) => code === form?.get("language"));
+  if (!language) return fail("bad_request", 400);
   if (!(audio instanceof Blob) || audio.size < 100) return fail("bad_audio", 400);
   if (audio.size > MAX_BYTES) return fail("too_long", 413);
   try {
     if (!(await withinBudget("say"))) return fail("day_full", 429);
-    const { goods, language } = await dictate(audio, spoken);
-    const [item] = cleanItems({ items: [goods] });
+    const [item] = cleanItems({ items: [await dictate(audio, language)] });
     if (!item) return fail("say_unclear", 422);
-    const known = LANGUAGE_CODES.find((code) => code === language) ?? null;
-    return NextResponse.json({ item, language: known } satisfies Said, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ item } satisfies { item: Item }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return failFrom(error);
   }

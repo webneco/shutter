@@ -164,10 +164,9 @@ export function Shop() {
     setSaying("wait");
     try {
       const samples = await openAnswer(await mic.current!.stop());
-      const { item, language: spoken } = await sayGoods(await toWav(samples));
+      const item = await sayGoods(await toWav(samples), language);
       setItems((old) => [item, ...old.filter((o) => o.name !== item.name)].slice(0, 12));
       choose(item);
-      if (spoken) setLanguage(spoken);
     } catch (error) {
       explain(error);
     } finally {

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanItems, plainPrice } from "../src/lib/card";
 import { MOODS } from "../src/lib/types";
+import { mixesLanguages } from "../src/lib/languages";
 import { newNumbers, wasSaid } from "../src/lib/grounding";
 import { captions, evenRows, guessWords, layOut, loudness, momentAt, RATE, timeWords, type Spoken } from "../src/lib/scene/timeline";
 import { level, trim } from "../src/lib/sound";
@@ -128,6 +129,18 @@ describe("the second language", () => {
   });
 });
 
+describe("one language at a time", () => {
+  it("spots Hindi in a line of another language", () => {
+    expect(mixesLanguages("দাদা, ছিঁড়ে যাবে না? दूसरी दुकान से লিয়ে", "bn-IN")).toBe(true);
+    expect(mixesLanguages("दादा, अंगावर टिकेल का? उधर वाले ने तर फसवलं", "mr-IN")).toBe(true);
+  });
+  it("leaves clean lines alone", () => {
+    expect(mixesLanguages("দাদা, ছিঁড়ে যাবে না তো।", "bn-IN")).toBe(false);
+    expect(mixesLanguages("दादा, दुसऱ्या दुकानात तर शिळे होते. हे टिकेल का?", "mr-IN")).toBe(false);
+    expect(mixesLanguages("भैया, उधर वाले ने तो ठगा था।", "hi-IN")).toBe(false);
+  });
+});
+
 describe("the line she speaks", () => {
   const drafts = ["भैया, डर है ये सिलाई मज़बूत तो नहीं?", "भैया, एक धुलाई में सिकुड़ तो नहीं जाएगी?"];
   const base = { sells: "सूती कुर्ती", language: "hi-IN", who: "aunty" } as const;
@@ -152,18 +165,18 @@ describe("the line she speaks", () => {
 });
 
 describe("saying what you sell", () => {
-  const hear = (body: object) => vi.stubGlobal("fetch", async () => Response.json({ language_code: "hi-IN", ...body }));
+  const hear = (body: object) => vi.stubGlobal("fetch", async () => Response.json(body));
   const clip = new Blob(["x"]);
 
   it("takes the name and price from the tidy form", async () => {
     hear({ text: "कुर्ती बेचता हूँ", output: { text: '```json\n{"name": "सूती कुर्ती", "price": 450}\n```' } });
-    expect(await dictate(clip)).toEqual({ goods: { name: "सूती कुर्ती", price: 450 }, language: "hi-IN" });
+    expect(await dictate(clip, "hi-IN")).toEqual({ name: "सूती कुर्ती", price: 450 });
   });
   it("falls back to a few plain words, never to a whole sentence", async () => {
     hear({ text: "सूती कुर्ती।", output: null });
-    expect((await dictate(clip)).goods).toEqual({ name: "सूती कुर्ती" });
+    expect(await dictate(clip, "hi-IN")).toEqual({ name: "सूती कुर्ती" });
     hear({ text: "अरे भाई ये फ़ोन कहाँ से चालू होता है", output: null });
-    await expect(dictate(clip)).rejects.toThrow("422");
+    await expect(dictate(clip, "hi-IN")).rejects.toThrow("422");
   });
 });
 

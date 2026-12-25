@@ -264,7 +264,6 @@ export async function judge(state: unknown, questions: Record<string, { ask: str
 
 const Dictation = z.object({
   text: z.string(),
-  language_code: z.string().nullish(),
   output: z.object({ text: z.string().nullish(), degraded: z.unknown().optional() }).nullish(),
 });
 const Goods = z.object({
@@ -273,11 +272,11 @@ const Goods = z.object({
 });
 
 const GOODS_RULES = `The speaker is a shopkeeper in India saying what they sell, and sometimes its price. Return only one JSON object with exactly these keys, and no other text.
-"name": string | null, only the name of the goods, 1 to 6 words, in the speaker's own language and script. Leave out "I sell", "my shop has" and the price. null if no goods were named.
+"name": string | null, only the name of the goods, 1 to 6 words, the exact words the speaker used, in the same script, never another word for the same thing. Leave out "I sell", "my shop has" and the price. null if no goods were named.
 "price": number | null, the price in rupees in digits ("साढ़े चार सौ" is 450). null if no price was said. Never guess one.`;
 
 /** Dictate: a few spoken words about the goods, tidied into a name and a price. */
-export async function dictate(audio: Blob, language: Language | "auto" = "auto"): Promise<{ goods: z.infer<typeof Goods>; language: string | null }> {
+export async function dictate(audio: Blob, language: Language): Promise<z.infer<typeof Goods>> {
   const data = await call(
     "dictate",
     "/v2/dictate",
@@ -291,15 +290,13 @@ export async function dictate(audio: Blob, language: Language | "auto" = "auto")
     },
     15_000,
   );
-  const { text, output, language_code } = parse("dictate", Dictation, data);
-  const found = language_code ?? null;
+  const { text, output } = parse("dictate", Dictation, data);
   try {
-    const goods = Goods.parse(JSON.parse((output?.text ?? "").replace(/^[^{]*|[^}]*$/g, "")));
-    return { goods, language: found };
+    return Goods.parse(JSON.parse((output?.text ?? "").replace(/^[^{]*|[^}]*$/g, "")));
   } catch {
     // Without the tidy form, a few plain words are still a name. A whole sentence is not.
     console.warn("dictate off the form", output?.degraded ? "degraded" : "text");
-    if (text.trim() && text.trim().split(/\s+/).length <= 5) return { goods: { name: text.replace(/[.।,!?]/g, "") }, language: found };
+    if (text.trim() && text.trim().split(/\s+/).length <= 5) return { name: text.replace(/[.।,!?]/g, "") };
     throw new SarvamError("dictate", 422);
   }
 }

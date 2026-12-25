@@ -40,6 +40,17 @@ const SCRIPTS: Record<Language, RegExp> = {
   "te-IN": /\p{Script=Telugu}/gu,
 };
 
+const INDIC = /[\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Gujarati}\p{Script=Gurmukhi}\p{Script=Kannada}\p{Script=Malayalam}\p{Script=Oriya}\p{Script=Tamil}\p{Script=Telugu}]/gu;
+/** Hindi in the middle of a Marathi line. The two share a script, so the words have to tell. */
+const HINDI_IN_MARATHI = /(^|\s)(उधर|वाले|वाला|वाली|दूसरी|दूसरे|दुकान से|नहीं|क्या|है|हैं|था|थी|थे|मेरी|मेरे)(?=[\s.,!?।]|$)/u;
+
+/** True when words of another Indian language slipped into the line. The full stop "।" is shared by several. */
+export function mixesLanguages(text: string, language: Language): boolean {
+  const own = new Set(text.match(SCRIPTS[language]) ?? []);
+  const strays = (text.replace(/[।॥]/g, "").match(INDIC) ?? []).filter((letter) => !own.has(letter));
+  return strays.length > 0 || (language === "mr-IN" && HINDI_IN_MARATHI.test(text));
+}
+
 /** True when most of the text is in the script this language is written in. */
 export function inOwnScript(text: string, language: Language): boolean {
   const letters = text.match(/[\p{L}\p{M}]/gu)?.length ?? 0;
