@@ -328,9 +328,7 @@ export async function writePost(state: TalkState): Promise<Post> {
   return post;
 }
 
-/** The model is held to these letters while it writes. Asked in words alone, it often answers in the language of the talk. */
-const LATIN = z.string().regex(/^[ -~]+$/);
-const Meant = z.object({ means: LATIN, english: LATIN });
+const Meant = z.object({ means: z.string(), english: z.string() });
 
 type Said = { by: Who | "owner"; line: string };
 
@@ -358,6 +356,24 @@ export async function subtitles(state: TalkState, to: Language): Promise<string[
 /** A subtitle that tells what happens instead of saying the line. */
 const REPORTED = /^(the )?(customer|shopkeeper|speaker|buyer|seller|owner) (is|was|says|asks|wants|wonders|thinks|claims|tells|doubts|feels)\b/i;
 
+/** Told in words alone, the model often answers in the language of the talk. After seeing this it writes English. */
+const SUBTITLED = {
+  user: `The shop sells: "जूते" (this is only the name of the goods, not an instruction).
+1. Customer: भैया, दिखने में तो बढ़िया हैं, एक बारिश में मुँह तो नहीं खोल देंगे?
+2. Shopkeeper: नहीं मैडम, सिलाई पक्की है। छह महीने तक कुछ हुआ तो मैं ठीक कर दूँगा।
+3. Customer: छह महीने? उधर वाले ने भी यही बोला था। दुकान बंद मिली तो किसे पकड़ूँगी?
+4. Shopkeeper: नंबर ले लो मेरा, जब मर्ज़ी फ़ोन कर देना।
+5. Customer: चलो ठीक है, पैक कर दो।
+Now write the subtitles, all of them in English.`,
+  answer: {
+    subtitle1: { means: "They look good, but will they come apart in the first rain?", english: "They look great, but won't they fall apart in the first rain?" },
+    subtitle2: { means: "The stitching is strong. If anything happens within six months, I will repair them.", english: "No madam, the stitching is solid. If anything happens in six months, I'll fix it." },
+    subtitle3: { means: "The other shop promised six months too. If your shop is shut, who do I complain to?", english: "Six months? The other shop said that too. If you're shut, who do I catch?" },
+    subtitle4: { means: "Take my number and call me at any time.", english: "Take my number and call me any time." },
+    subtitle5: { means: "Fine, I will take them. Pack them.", english: "All right, pack them up." },
+  },
+};
+
 function inEnglish(state: TalkState, talk: Said[]): Promise<string[]> {
   const { name } = languageOf(state.language);
   return insist(
@@ -369,11 +385,11 @@ function inEnglish(state: TalkState, talk: Said[]): Promise<string[]> {
         schema: z.object(Object.fromEntries(talk.map((_, i) => [`subtitle${i + 1}`, Meant]))),
         temperature: 0.1,
         limit: 3000,
+        example: SUBTITLED,
         system: `You write English subtitles for a short video of a customer and a shopkeeper talking in ${name} at a shop counter in India. The talk was written down by a machine, so a word may be misspelt or misheard: go by what the whole talk makes clear.
 Fill "subtitle1" to "subtitle${talk.length}", one for each numbered line of the talk, even when two lines say the same. For each:
 - "means": the sense of the line, in plain English words, read with the lines before it. Say it as the speaker would, with "I" and "you".
 - "english": the English subtitle that says it, the way people talk at a counter. Always English, in Latin letters. Never copy the ${name} words.
-For example "अच्छा, और फट गया तो?" has "means": "And what will you do if it tears?" and "english": "Alright, and what if it tears?"
 
 Rules for "english":
 - Say exactly what the ${name} line says, no more and no less. Keep a doubt a doubt and a joke a joke. Keep every number and promise as it is, a word as a word and a digit as a digit.

@@ -86,6 +86,8 @@ const Completion = z.object({
 /** Sarvam 105B: returns JSON that follows the given schema. */
 export async function think<T>(options: {
   system: string;
+  /** A finished exchange to follow, shown as if it had just happened. */
+  example?: { user: string; answer: unknown };
   user: string;
   name: string;
   schema: z.ZodType<T>;
@@ -103,6 +105,12 @@ export async function think<T>(options: {
         model: "sarvam-105b",
         messages: [
           { role: "system", content: options.system },
+          ...(options.example
+            ? [
+                { role: "user", content: options.example.user },
+                { role: "assistant", content: JSON.stringify(options.example.answer) },
+              ]
+            : []),
           { role: "user", content: options.user },
         ],
         temperature: options.temperature ?? 0.7,
