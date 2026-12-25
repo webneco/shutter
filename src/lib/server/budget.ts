@@ -9,7 +9,7 @@ const PER_TALK = { talk: 1, answer: 3 } as const;
 
 export function dailyLimit(step: keyof typeof PER_TALK): number {
   const talks = Number(process.env.DAILY_TALKS);
-  return (Number.isInteger(talks) && talks > 0 ? talks : 80) * PER_TALK[step];
+  return (Number.isInteger(talks) && talks > 0 ? talks : 200) * PER_TALK[step];
 }
 
 /** The day turns over at midnight in India, not at midnight UTC. */
