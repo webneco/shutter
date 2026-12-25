@@ -24,6 +24,6 @@ export type TalkAnswered = {
   /** Missing when nothing could be heard, so the owner can answer again. */
   line: CustomerLine | null;
   state: string;
-  /** Comes with the last line. */
-  post: Post | null;
+  /** True once the customer has given in. */
+  last: boolean;
 };

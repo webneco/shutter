@@ -220,8 +220,8 @@ ${flavour(state.language, FLAVOUR.givein)}`,
 }
 
 /** Words to post beside the video, taken only from what the owner said. */
-export async function writePost(state: TalkState, answer: string): Promise<Post> {
-  const said = conversation(state, answer);
+export async function writePost(state: TalkState): Promise<Post> {
+  const said = [goods(state.sells), ...state.turns.flatMap((t) => [`Customer: ${t.asked}`, `Shopkeeper: ${t.answered}`])].join("\n");
   const { name } = languageOf(state.language);
   const post = await insist(
     () =>
@@ -232,7 +232,7 @@ export async function writePost(state: TalkState, answer: string): Promise<Post>
         system: `You write the text a small shop owner in India posts with a short video. The video is a customer's doubt and the owner's answer. Write in ${name}, in its own script, as the owner would.
 - "hook": what the customer doubts about these goods, as a question of 2 to 5 words, for the big letters on the video. It must make sense to someone who has not heard the talk.
 - "caption": one or two short sentences with the answer, then three hashtags. Use only facts the shopkeeper said. No promise, price, number or superlative he did not say. No emoji.`,
-        user: said.replaceAll("You:", "Customer:"),
+        user: said,
       }),
     ({ hook, caption }) =>
       hook.length <= 48 &&

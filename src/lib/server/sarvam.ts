@@ -16,6 +16,7 @@ export class SarvamError extends Error {
 }
 
 async function call(step: Step, path: string, init: () => RequestInit, timeoutMs: number) {
+  const began = performance.now();
   for (let attempt = 0; ; attempt++) {
     let response: Response;
     try {
@@ -28,7 +29,11 @@ async function call(step: Step, path: string, init: () => RequestInit, timeoutMs
     } catch {
       throw new SarvamError(step, 504);
     }
-    if (response.ok) return response.json() as Promise<unknown>;
+    if (response.ok) {
+      const body: unknown = await response.json();
+      console.info("sarvam", step, `${Math.round(performance.now() - began)}ms`, attempt ? "after a retry" : "");
+      return body;
+    }
     const worthRetrying = response.status === 429 || response.status === 503;
     if (!worthRetrying || attempt >= 1) throw new SarvamError(step, response.status);
     await new Promise((r) => setTimeout(r, 1200));

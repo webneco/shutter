@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { withinBudget } from "@/lib/server/budget";
-import { ANSWERS, doubtAgain, giveIn, writePost } from "@/lib/server/customer";
+import { ANSWERS, doubtAgain, giveIn } from "@/lib/server/customer";
 import { fail, failFrom, missingKey, tooMany } from "@/lib/server/http";
 import { hear } from "@/lib/server/sarvam";
 import { open, seal } from "@/lib/server/state";
@@ -31,20 +31,16 @@ export async function POST(request: Request) {
     const answer = await hear(audio, state.language);
     const reply = (body: TalkAnswered) =>
       NextResponse.json(body, { headers: { "Cache-Control": "no-store" } });
-    if (answer.transcript.length < 2) return reply({ answer, line: null, state: sealed, post: null });
+    if (answer.transcript.length < 2) return reply({ answer, line: null, state: sealed, last: false });
 
     const last = state.turns.length + 1 === ANSWERS;
-    const [line, post] = await Promise.all([
-      last ? giveIn(state, answer.transcript) : doubtAgain(state, answer.transcript),
-      // A missing caption must not cost the owner the video.
-      last ? writePost(state, answer.transcript).catch(() => null) : null,
-    ]);
+    const line = await (last ? giveIn : doubtAgain)(state, answer.transcript);
     const next = seal({
       ...state,
       turns: [...state.turns, { asked: state.asked, answered: answer.transcript }],
       asked: line.text,
     });
-    return reply({ answer, line, state: next, post });
+    return reply({ answer, line, state: next, last });
   } catch (error) {
     return failFrom(error);
   }

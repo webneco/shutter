@@ -1,6 +1,6 @@
 import type { Language } from "./languages";
 import type { Problem } from "./server/http";
-import type { TalkAnswered, TalkStarted, Who } from "./types";
+import type { Post, TalkAnswered, TalkStarted, Who } from "./types";
 
 export class TalkError extends Error {
   constructor(readonly problem: Problem | "offline") {
@@ -32,3 +32,6 @@ export function sendAnswer(state: string, audio: Blob) {
   form.set("audio", audio, "answer.wav");
   return send<TalkAnswered>("/api/talk/answer", { body: form });
 }
+
+export const askForPost = (state: string) =>
+  send<Post>("/api/talk/post", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state }) });

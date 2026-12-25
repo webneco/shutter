@@ -7,7 +7,7 @@ import type { Video } from "@/lib/scene/export";
 import type { Fonts } from "@/lib/scene/frame";
 import { LiveShop } from "@/lib/scene/live";
 import { RATE, guessWords, layOut, type Film, type Spoken } from "@/lib/scene/timeline";
-import { TalkError, callCustomer, sendAnswer } from "@/lib/talk";
+import { TalkError, askForPost, callCustomer, sendAnswer } from "@/lib/talk";
 import type { CustomerLine, Post, Who } from "@/lib/types";
 import { PROBLEMS, WORDS, type Tongue } from "@/lib/words";
 import styles from "./Shop.module.css";
@@ -187,18 +187,22 @@ export function Shop() {
       };
       const line = await customerSpoken(reply.line);
       const all = [...lines, answer, line];
-      await loadFonts(fonts.current!, all.map((l) => l.text).join(" ") + (reply.post?.hook ?? ""));
+      await loadFonts(fonts.current!, all.map((l) => l.text).join(" "));
       if (mine !== visit.current) return;
       before.current = sent;
       state.current = reply.state;
       setLines(all);
       setPhase("asking");
+      // The words for the post arrive while she says her last line. The video works without them.
+      const words = reply.last ? askForPost(reply.state).catch(() => null) : null;
       await shop.say(line.words, line.mood, line.samples);
       if (mine !== visit.current) return;
-      if (line.mood === "satisfied") {
+      if (words) {
         mic.current!.release();
-        setPost(reply.post);
         setPhase("film");
+        const written = await words;
+        if (written) await loadFonts(fonts.current!, written.hook);
+        if (mine === visit.current && state.current === reply.state) setPost(written);
       } else setPhase((p) => (p === "asking" ? "turn" : p));
     } catch (error) {
       if (mine !== visit.current) return;
