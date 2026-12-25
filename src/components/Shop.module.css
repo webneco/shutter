@@ -89,7 +89,8 @@
   display: block;
   font-weight: 700;
 }
-.result input + label {
+.result input + label,
+.result select + label {
   margin-top: 1rem;
 }
 .ask input:not([type="file"]),

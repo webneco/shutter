@@ -67,11 +67,13 @@ export function sayGoods(audio: Blob, language: Language) {
 }
 
 const LOOK_EVERY_MS = 4000;
+/** A 30-second talk took 67 seconds to dub. */
+const HALF_WAY_MS = 30_000;
 const GIVE_UP_MS = 12 * 60 * 1000;
 
 /**
  * The same talk in another language, in the voices of the two who had it.
- * It takes minutes. A lost connection on the way is waited out, since the dub goes on without the phone.
+ * It takes a minute or more. A lost connection on the way is waited out, since the dub goes on without the phone.
  */
 export async function dub(
   state: string,
@@ -95,7 +97,9 @@ export async function dub(
       if (error.problem === "offline" || error.problem === "busy") return null;
       throw error;
     });
-    if (look) onProgress(look.progress);
+    // Sarvam says 0 for most of the way, so the clock moves the bar.
+    const passed = Date.now() - began;
+    onProgress(Math.min(0.97, Math.max(look?.progress ?? 0, passed / (passed + HALF_WAY_MS))));
     if (!look?.cues) continue;
     const dubbed = await openSound(await (await post("/api/dub/sound", ask)).blob());
     const cut = cutLines(lines, starts, look.cues, dubbed);

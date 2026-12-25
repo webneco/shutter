@@ -354,9 +354,9 @@ export async function dubProgress(job: string): Promise<number> {
     console.warn("dub ended", data.status, data.error_message);
     throw new SarvamError("dub", 422);
   }
-  if (data.status !== "completed") return Math.min(0.95, data.progress / 100);
+  if (data.status !== "completed") return Math.min(0.9, data.progress / 100);
   const files = await dubFiles(job);
-  return files.audio && files.srt ? 1 : 0.97;
+  return files.audio && files.srt ? 1 : 0.9;
 }
 
 async function dubFiles(job: string): Promise<Record<string, string | undefined>> {

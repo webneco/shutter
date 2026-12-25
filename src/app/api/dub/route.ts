@@ -11,7 +11,7 @@ export const maxDuration = 60;
 
 const MAX_BYTES = MAX_DUB_SECONDS * DUB_RATE * 2 + 1024;
 
-/** Starts a dub of a finished talk. It takes minutes, so the phone looks in on it. */
+/** Starts a dub of a finished talk. It takes a minute or more, so the phone looks in on it. */
 export async function POST(request: Request) {
   const noKey = missingKey();
   if (noKey) return noKey;
