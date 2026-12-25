@@ -353,6 +353,9 @@ export async function subtitles(state: TalkState, to: Language): Promise<string[
   return lines.map(tidy);
 }
 
+/** A subtitle that tells what happens instead of saying the line. */
+const REPORTED = /^(the )?(customer|shopkeeper|speaker|buyer|seller|owner) (is|was|says|asks|wants|wonders|thinks|claims|tells|doubts|feels)\b/i;
+
 function inEnglish(state: TalkState, talk: Said[]): Promise<string[]> {
   const { name } = languageOf(state.language);
   return insist(
@@ -366,11 +369,12 @@ function inEnglish(state: TalkState, talk: Said[]): Promise<string[]> {
         limit: 3000,
         system: `You write English subtitles for a short video of a customer and a shopkeeper talking in ${name} at a shop counter in India. The talk was written down by a machine, so a word may be misspelt or misheard: go by what the whole talk makes clear.
 Fill "subtitle1" to "subtitle${talk.length}", one for each numbered line of the talk, even when two lines say the same. For each:
-- "means": what the speaker means here, read with the lines before it, in a few plain English words.
+- "means": the sense of the line in plain English, read with the lines before it, in the speaker's own voice ("I", "you").
 - "english": the English subtitle that says it, the way people talk at a counter. Never copy the ${name} words.
 
 Rules for "english":
 - Say exactly what the ${name} line says, no more and no less. Keep a doubt a doubt and a joke a joke. Keep every number and promise as it is, a word as a word and a digit as a digit.
+- It is the speaker talking, never a report about them ("The customer asks...").
 - Short enough to read while the line is spoken.
 - "उधर वाला" and the like is the shopkeeper over there, at another shop.
 - "भैया", "दादा" and the like are how one calls a shopkeeper, not family. Leave them out.
@@ -386,6 +390,7 @@ Rules for "english":
       const reasons = clean.flatMap((line, i) => {
         if (line.length > talk[i]!.line.length * 2 + 30) return "long";
         if (!inOwnScript(line, "en-IN")) return "script";
+        if (REPORTED.test(line)) return "reported";
         return newNumbers(line, talk[i]!.line).length > 0 ? "number" : [];
       });
       if (reasons.length === 0) return clean;

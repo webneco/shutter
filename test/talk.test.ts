@@ -115,8 +115,8 @@ describe("the second language", () => {
   it("gives one checked line for every line spoken", async () => {
     expect(await subtitles(talk, "en-IN")).toEqual(good);
   });
-  it("refuses a missing line, a made-up number or the wrong script", async () => {
-    checked = [good.slice(1), good.with(3, "Sure, for 5 years."), good.with(0, "असली है?")];
+  it("refuses a missing line, a made-up number, the wrong script or a report about the speaker", async () => {
+    checked = [good.slice(1), good.with(3, "Sure, for 5 years."), good.with(0, "असली है?"), good.with(2, "The customer is asking why it costs so much.")];
     expect(await subtitles(talk, "en-IN")).toEqual(good);
   });
   it("takes the clear English lines from there into another language, in its own script", async () => {
