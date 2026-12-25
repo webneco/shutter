@@ -19,6 +19,7 @@ Built for the Sarvam Year-End Hackathon, December 2026. Track: Post More Online.
 3. The owner answers aloud, as they would at the counter.
 4. The customer picks up the owner's own words and doubts them again.
 5. After two answers she gives in. The phone builds the MP4 itself, with captions timed to each word, and offers a line to post with it.
+6. A second row of captions carries the talk in English, or in any other of the languages below.
 
 It works in 11 languages: Hindi, Marathi, English, Gujarati, Tamil, Telugu, Kannada, Bengali, Malayalam, Punjabi and Odia.
 
@@ -28,6 +29,7 @@ It works in 11 languages: Hindi, Marathi, English, Gujarati, Tamil, Telugu, Kann
 | --- | --- |
 | Saaras | Writes the owner's answer down, and times every word both of them say for the captions |
 | Sarvam 105B | Thinks as the customer: what to doubt, when to give in, and the words for the post |
+| Mayura and Sarvam Translate | Put the talk in a second language under the captions, so a Marathi shop also reaches people who read English. Mayura keeps the street tone to and from English, Sarvam Translate covers pairs of Indian languages |
 | Bulbul | Gives the customer her voice. With a voice model that takes stage directions, she acts the line: confused, cross, a laugh, a sigh (`src/lib/server/acting.ts`) |
 
 ## How it stays honest
@@ -46,7 +48,7 @@ npm run dev
 
 Without a key: `npm run mock:sarvam` in one terminal, then `SARVAM_API_KEY=test SARVAM_BASE_URL=http://localhost:4010 npm run dev` in another.
 
-`npm test` checks the quote check, the signed talk, caption timing and sound clean-up.
+`npm test` checks the quote check, the signed talk, the translated lines, caption timing and sound clean-up.
 
 ## Where things are
 

@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { newNumbers, wasSaid } from "@/lib/grounding";
-import { inOwnScript, languageOf, voiceFor } from "@/lib/languages";
+import { inOwnScript, languageOf, voiceFor, type Language } from "@/lib/languages";
 import { MOODS, type CustomerLine, type Mood, type Post } from "@/lib/types";
 import { act } from "./acting";
-import { SarvamError, hear, speak, think } from "./sarvam";
+import { SarvamError, hear, speak, think, translate } from "./sarvam";
 import type { TalkState } from "./state";
 
 /** The owner answers this many times, then the customer gives in. */
@@ -276,4 +276,14 @@ export async function writePost(state: TalkState): Promise<Post> {
         : null,
   );
   return post;
+}
+
+/** The whole talk in another language, line by line in the order it was spoken. */
+export function subtitles(state: TalkState, to: Language): Promise<string[]> {
+  const lines = state.turns.flatMap((t) => [
+    translate(t.asked, state.language, to, state.who),
+    // Nobody asked the owner whether they are a man or a woman, so nothing is claimed.
+    translate(t.answered, state.language, to),
+  ]);
+  return Promise.all([...lines, translate(state.asked, state.language, to, state.who)]);
 }

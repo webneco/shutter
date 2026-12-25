@@ -1,4 +1,4 @@
-import type { Who } from "../types";
+import type { Who, Word } from "../types";
 import { CUSTOMER_BOX, drawCustomer, type Pose } from "./customer";
 import { captions, evenRows, loudAt, momentAt, type Caption, type Film } from "./timeline";
 
@@ -13,6 +13,8 @@ const RED = "#d4231a";
 const BLUE = "#123a8c";
 const DEEP = "#0b2560";
 const INK = "#26120b";
+/** About two short rows of the second language. */
+const SECOND_LETTERS = 54;
 
 /** The painted shutter behind the counter, used when there is no photo. */
 export function drawShutter(ctx: Ctx, width: number, height: number, lift = 0) {
@@ -102,7 +104,7 @@ export function drawSign(ctx: Ctx, text: string, fonts: Fonts, y = 150): number 
   return y + height;
 }
 
-export function drawCaption(ctx: Ctx, caption: Caption, within: number, by: "customer" | "owner", fonts: Fonts, y: number) {
+export function drawCaption(ctx: Ctx, caption: Caption, within: number, by: "customer" | "owner", fonts: Fonts, y: number): number {
   const owner = by === "owner";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
@@ -136,6 +138,25 @@ export function drawCaption(ctx: Ctx, caption: Caption, within: number, by: "cus
     }
     ctx.globalAlpha = 1;
   }
+  return top + lines.length * (height - 2);
+}
+
+/** The line in a second language: small, steady, two rows at most, on a dark strip so any photo works behind it. */
+function drawSecond(ctx: Ctx, words: Word[], within: number, fonts: Fonts, y: number) {
+  const shown = captions(words, SECOND_LETTERS);
+  const caption = shown.find((c) => within >= c.start && within < c.end) ?? shown.at(-1);
+  if (!caption) return;
+  ctx.font = `600 46px ${fonts.text}`;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  const lines = wrap(ctx, caption.words.map((w) => w.text), 720).map((line) => line.join(" "));
+  const width = Math.max(...lines.map((line) => ctx.measureText(line).width)) + 48;
+  ctx.fillStyle = "rgba(20, 10, 6, 0.86)";
+  ctx.beginPath();
+  ctx.roundRect(60, y, width, lines.length * 60 + 24, 16);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  for (const [i, line] of lines.entries()) ctx.fillText(line, 84, y + 12 + 60 * (i + 0.5) + 6);
 }
 
 /** The customer leans in from the right edge: large when talking, smaller while listening. */
@@ -207,5 +228,7 @@ export function drawFilm(ctx: Ctx, film: Film, time: number, fonts: Fonts) {
   drawTag(ctx, [film.shop, film.label].filter(Boolean).join("  |  "), fonts, under);
   const shown = captions(segment.words);
   const caption = shown.find((c) => within >= c.start && within < c.end) ?? shown.at(-1);
-  if (caption) drawCaption(ctx, caption, within, segment.by, fonts, under + (customerTalks ? 130 : 230));
+  if (!caption) return;
+  const below = drawCaption(ctx, caption, within, segment.by, fonts, under + (customerTalks ? 130 : 230));
+  if (segment.second?.length) drawSecond(ctx, segment.second, within, fonts, below + 18);
 }

@@ -4,7 +4,7 @@ import { newNumbers, wasSaid } from "../src/lib/grounding";
 import { captions, evenRows, guessWords, layOut, loudness, momentAt, RATE, timeWords, type Spoken } from "../src/lib/scene/timeline";
 import { level, trim } from "../src/lib/sound";
 import { act } from "../src/lib/server/acting";
-import { insist } from "../src/lib/server/customer";
+import { insist, subtitles } from "../src/lib/server/customer";
 import { SarvamError } from "../src/lib/server/sarvam";
 import { open, seal, type TalkState } from "../src/lib/server/state";
 
@@ -70,6 +70,37 @@ describe("the signed talk", () => {
     expect(open("junk")).toBeNull();
   });
   it("runs out after two hours", () => expect(open(seal(state), 1000 + 3 * 3600_000)).toBeNull());
+});
+
+describe("the second language", () => {
+  const talk: TalkState = {
+    sells: "पायल", language: "hi-IN", who: "aunty", asked: "दिखाओ।", at: 0,
+    turns: [{ asked: "असली है?", answered: "हाँ, असली है।" }, { asked: "पक्का?", answered: "पक्का।" }],
+  };
+  const sent: Record<string, string>[] = [];
+  beforeEach(() => {
+    sent.length = 0;
+    vi.stubGlobal("fetch", async (_: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      sent.push(body);
+      return Response.json({ translated_text: `<${body.input}>` });
+    });
+  });
+
+  it("keeps the lines in the order they were spoken", async () => {
+    expect(await subtitles(talk, "en-IN")).toEqual(["<असली है?>", "<हाँ, असली है।>", "<पक्का?>", "<पक्का।>", "<दिखाओ।>"]);
+  });
+  it("uses the everyday tone with English, and the wider model between Indian languages", async () => {
+    await subtitles(talk, "en-IN");
+    expect(sent.every((b) => b.model === "mayura:v1" && b.mode === "modern-colloquial")).toBe(true);
+    sent.length = 0;
+    await subtitles(talk, "ta-IN");
+    expect(sent.every((b) => b.model === "sarvam-translate:v1")).toBe(true);
+  });
+  it("says nothing about the owner's gender", async () => {
+    await subtitles(talk, "en-IN");
+    expect(sent.map((b) => b.speaker_gender)).toEqual(["Female", undefined, "Female", undefined, "Female"]);
+  });
 });
 
 describe("the film", () => {

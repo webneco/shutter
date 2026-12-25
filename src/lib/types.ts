@@ -19,6 +19,9 @@ export type CustomerLine = {
 
 export type Post = { hook: string; caption: string };
 
+/** Every line of the talk in another language, in order. */
+export type Subtitles = { lines: string[] };
+
 export type TalkStarted = { line: CustomerLine; who: Who; state: string };
 
 export type TalkAnswered = {

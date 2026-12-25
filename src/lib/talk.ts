@@ -1,6 +1,6 @@
 import type { Language } from "./languages";
 import type { Problem } from "./server/http";
-import type { Post, TalkAnswered, TalkStarted, Who } from "./types";
+import type { Post, Subtitles, TalkAnswered, TalkStarted, Who } from "./types";
 
 export class TalkError extends Error {
   constructor(readonly problem: Problem | "offline") {
@@ -35,3 +35,9 @@ export function sendAnswer(state: string, audio: Blob) {
 
 export const askForPost = (state: string) =>
   send<Post>("/api/talk/post", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state }) });
+
+export const askForSubtitles = (state: string, to: Language) =>
+  send<Subtitles>("/api/talk/subtitles", {
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ state, to }),
+  }).then((s) => s.lines);

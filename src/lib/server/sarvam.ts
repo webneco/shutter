@@ -1,9 +1,10 @@
 import { z } from "zod";
 import type { Language } from "@/lib/languages";
+import type { Who } from "@/lib/types";
 
 const baseUrl = () => process.env.SARVAM_BASE_URL || "https://api.sarvam.ai";
 
-type Step = "hear" | "think" | "speak";
+type Step = "hear" | "think" | "speak" | "translate";
 
 export class SarvamError extends Error {
   constructor(
@@ -121,6 +122,30 @@ export async function think<T>(options: {
     throw new SarvamError("think", 502);
   }
   return parse("think", options.schema, json);
+}
+
+const Translation = z.object({ translated_text: z.string() });
+
+/**
+ * One spoken line in another language, for the second row of captions.
+ * Mayura keeps the everyday tone but pairs each language with English only. Sarvam Translate does the rest.
+ */
+export async function translate(line: string, from: Language, to: Language, by?: Who): Promise<string> {
+  const mayura = from === "en-IN" || to === "en-IN";
+  const data = await call(
+    "translate",
+    "/translate",
+    () =>
+      postJson({
+        input: line,
+        source_language_code: from,
+        target_language_code: to,
+        ...(mayura ? { model: "mayura:v1", mode: "modern-colloquial" } : { model: "sarvam-translate:v1", mode: "formal" }),
+        ...(by && { speaker_gender: by === "aunty" ? "Female" : "Male" }),
+      }),
+    10_000,
+  );
+  return parse("translate", Translation, data).translated_text.trim();
 }
 
 const Speech = z.object({ audios: z.array(z.string()).min(1) });

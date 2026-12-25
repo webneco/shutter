@@ -9,6 +9,8 @@ export type Spoken = {
   text: string;
   mood: Mood;
   words: Word[];
+  /** The same line in another language, shown smaller under the captions. */
+  second?: Word[];
   /** 48 kHz mono. */
   samples: Float32Array<ArrayBuffer>;
 };

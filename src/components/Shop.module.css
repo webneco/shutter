@@ -91,6 +91,7 @@
 }
 .ask input,
 .ask select,
+.result select,
 .result input:not([type="file"]) {
   width: 100%;
   min-height: 52px;

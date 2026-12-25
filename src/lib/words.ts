@@ -29,6 +29,9 @@ export const WORDS = {
     photoChange: "Change the photo",
     shop: "Shop name",
     shopHint: "Shown on the video",
+    second: "Second line of captions",
+    secondNone: "None",
+    secondWait: "Translating",
     make: "Make the video",
     making: "Making your video",
     share: "Share",
@@ -68,6 +71,9 @@ export const WORDS = {
     photoChange: "फ़ोटो बदलो",
     shop: "दुकान का नाम",
     shopHint: "वीडियो पर दिखेगा",
+    second: "नीचे दूसरी भाषा में भी",
+    secondNone: "नहीं चाहिए",
+    secondWait: "अनुवाद हो रहा है",
     make: "वीडियो बनाओ",
     making: "वीडियो बन रहा है",
     share: "शेयर करो",
@@ -84,7 +90,7 @@ export const WORDS = {
 
 export type Tongue = keyof typeof WORDS;
 
-export const PROBLEMS: Record<Tongue, Record<Problem | "offline" | "mic_denied" | "mic_missing" | "video", string>> = {
+export const PROBLEMS: Record<Tongue, Record<Problem | "offline" | "mic_denied" | "mic_missing" | "video" | "second", string>> = {
   en: {
     no_key: "The shop is shut for now. Its Sarvam key isn't working.",
     slow_down: "That's a lot of customers at once. Try again in ten minutes.",
@@ -98,6 +104,7 @@ export const PROBLEMS: Record<Tongue, Record<Problem | "offline" | "mic_denied" 
     offline: "No internet right now. Try again when you're back online.",
     mic_denied: "Allow the microphone for this page, then try again.",
     mic_missing: "This device has no microphone. Open the page on your phone.",
+    second: "The translation didn't come through. Pick the language again, or make the video without it.",
     video: "This browser couldn't make the video. Open the page in Chrome or Safari.",
   },
   hi: {
@@ -113,6 +120,7 @@ export const PROBLEMS: Record<Tongue, Record<Problem | "offline" | "mic_denied" 
     offline: "अभी इंटरनेट नहीं है। आने पर फिर करो।",
     mic_denied: "इस पेज को माइक की इजाज़त दो, फिर से करो।",
     mic_missing: "इस डिवाइस में माइक नहीं है। फ़ोन पर खोलो।",
+    second: "अनुवाद नहीं आया। भाषा फिर से चुनो, या उसके बिना वीडियो बनाओ।",
     video: "ये ब्राउज़र वीडियो नहीं बना पाया। Chrome या Safari में खोलो।",
   },
 };

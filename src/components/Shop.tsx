@@ -7,13 +7,18 @@ import type { Video } from "@/lib/scene/export";
 import type { Fonts } from "@/lib/scene/frame";
 import { LiveShop } from "@/lib/scene/live";
 import { RATE, guessWords, layOut, timeWords, type Film, type Spoken } from "@/lib/scene/timeline";
-import { TalkError, askForPost, callCustomer, sendAnswer } from "@/lib/talk";
+import { TalkError, askForPost, askForSubtitles, callCustomer, sendAnswer } from "@/lib/talk";
 import type { CustomerLine, Post, Who } from "@/lib/types";
 import { PROBLEMS, WORDS, type Tongue } from "@/lib/words";
 import styles from "./Shop.module.css";
 
 /** Her voice was picked by ear from four. The uncle is drawn and voiced too. */
 const WHO: Who = "aunty";
+
+/** English brings in buyers from other states. A talk in English gets Hindi. */
+const otherLanguage = (spoken: Language): Language => (spoken === "en-IN" ? "hi-IN" : "en-IN");
+
+const nameOf = (l: (typeof LANGUAGES)[number]) => (l.native === l.name ? l.name : `${l.native} (${l.name})`);
 
 type Phase = "shut" | "coming" | "asking" | "turn" | "recording" | "thinking" | "film";
 
@@ -52,6 +57,8 @@ export function Shop() {
   const [post, setPost] = useState<Post | null>(null);
   const [shopName, setShopName] = useState("");
   const [photo, setPhoto] = useState<ImageBitmap | null>(null);
+  const [second, setSecond] = useState<Language | "">("");
+  const [secondLines, setSecondLines] = useState<string[] | null>(null);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [video, setVideo] = useState<(Video & { url: string }) | null>(null);
@@ -119,6 +126,7 @@ export function Shop() {
     setProgress(null);
     setPlaying(false);
     setPost(null);
+    setSecondLines(null);
     setLines([]);
     setProblem("");
     setPhase("shut");
@@ -204,6 +212,7 @@ export function Shop() {
       if (mine !== visit.current) return;
       if (words) {
         mic.current!.release();
+        setSecond(otherLanguage(language));
         setPhase("film");
         const written = await words;
         if (written) await loadFonts(fonts.current!, written.hook);
@@ -248,6 +257,7 @@ export function Shop() {
     const last = kept.at(-1)!;
     setLines(kept);
     setPost(null);
+    setSecondLines(null);
     if (video) URL.revokeObjectURL(video.url);
     setVideo(null);
     setPlaying(false);
@@ -255,10 +265,35 @@ export function Shop() {
     void live.current!.say(last.words, last.mood, last.samples).then(() => setPhase((p) => (p === "asking" ? "turn" : p)));
   }
 
+  // The talk in a second language. The video works without it, so a failure only takes the row away.
+  useEffect(() => {
+    if (phase !== "film" || !second) return;
+    let wanted = true;
+    setSecondLines(null);
+    askForSubtitles(state.current, second)
+      .then(async (translated) => {
+        await loadFonts(fonts.current!, translated.join(" "));
+        if (wanted) setSecondLines(translated);
+      })
+      .catch(() => {
+        if (!wanted) return;
+        setSecond("");
+        say("second");
+      });
+    return () => {
+      wanted = false;
+    };
+  }, [phase, second, say]);
+
   const film = useCallback((): Film => {
-    const { segments, duration } = layOut(lines);
+    const { segments, duration } = layOut(
+      lines.map((line, i) => {
+        const translated = second && secondLines?.[i];
+        return translated ? { ...line, second: timeWords(translated, line.words, line.samples.length / RATE) } : line;
+      }),
+    );
     return { who: WHO, segments, duration, hook: post?.hook ?? "", shop: shopName.trim(), sells, photo, label: t.tag };
-  }, [lines, post, shopName, sells, photo, t.tag]);
+  }, [lines, post, second, secondLines, shopName, sells, photo, t.tag]);
 
   useEffect(() => {
     if (phase !== "film" || lines.length === 0) return;
@@ -309,6 +344,7 @@ export function Shop() {
     typeof navigator.canShare === "function" &&
     navigator.canShare({ files: [new File([video.blob], video.name, { type: video.blob.type })] });
 
+  const translating = second !== "" && secondLines === null;
   const talking = phase !== "shut" && phase !== "film";
   const status = {
     shut: "",
@@ -383,7 +419,7 @@ export function Shop() {
             <select id="language" value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
               {LANGUAGES.map((l) => (
                 <option key={l.code} value={l.code}>
-                  {l.native === l.name ? l.name : `${l.native} (${l.name})`}
+                  {nameOf(l)}
                 </option>
               ))}
             </select>
@@ -424,14 +460,29 @@ export function Shop() {
           <label htmlFor="shop-name">{t.shop}</label>
           <input id="shop-name" value={shopName} maxLength={28} placeholder={t.shopHint} autoComplete="organization" onChange={(e) => setShopName(e.target.value)} />
 
+          <label htmlFor="second">{t.second}</label>
+          <select
+            id="second"
+            value={second}
+            onChange={(e) => {
+              setProblem("");
+              setSecond(e.target.value as Language | "");
+            }}
+          >
+            <option value="">{t.secondNone}</option>
+            {LANGUAGES.filter((l) => l.code !== language).map((l) => (
+              <option key={l.code} value={l.code}>{nameOf(l)}</option>
+            ))}
+          </select>
+
           {video ? (
             <div className={styles.row}>
               {canShare && <button className={styles.main} onClick={share}>{t.share}</button>}
               <a className={canShare ? styles.plain : styles.main} href={video.url} download={video.name}>{t.save}</a>
             </div>
           ) : (
-            <button className={styles.main} disabled={progress !== null} onClick={make} style={{ "--done": progress ?? 0 } as React.CSSProperties}>
-              {progress === null ? t.make : `${t.making} ${Math.round(progress * 100)}%`}
+            <button className={styles.main} disabled={progress !== null || translating} onClick={make} style={{ "--done": progress ?? 0 } as React.CSSProperties}>
+              {translating ? t.secondWait : progress === null ? t.make : `${t.making} ${Math.round(progress * 100)}%`}
             </button>
           )}
           <p role="alert" className={styles.problem}>{problem}</p>
