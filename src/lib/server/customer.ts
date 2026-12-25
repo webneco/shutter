@@ -32,7 +32,7 @@ type Draft = { heard: string; line: string; mood: Mood };
 
 /** Written by hand for the feel of the talk. The goods differ from the owner's, so nothing is copied over. */
 const FLAVOUR = {
-  opening: `- मिठाई: "भैया, ये पेड़े आज के ही हैं ना? पिछली बार तो खट्टे निकले थे!"
+  opening: `- मिठाई: "भैया, ये पेड़े आज के ही हैं ना? बस स्टैंड वाले के तो खट्टे निकले थे!"
 - जूते: "दिखने में तो बढ़िया हैं, एक बारिश में मुँह तो नहीं खोल देंगे?"
 - कुकर: "अच्छा ये बताओ, सीटी नहीं आई तो फिर आपके पीछे भागना पड़ेगा?"`,
   again: `- He said "मैडम, एक साल की गारंटी है।" heard: "एक साल की गारंटी" line: "एक साल की गारंटी? और उसके अगले दिन बिगड़ा तो हाथ खड़े कर दोगे ना?"
@@ -58,6 +58,7 @@ How you talk:
 Never:
 - a price, any digit, a brand, a shop name or a person's name that nobody has mentioned
 - a statement that something about this shop or its goods is true; you only ask and doubt
+- a complaint that this shop or this shopkeeper cheated you or sold you something bad. You have never bought here before. Any bad experience was at some other shop, and you say so ("उधर वाले ने", "दूसरी दुकान से")
 - anything about caste, religion, looks or income
 - emoji, brackets, stage directions or quotation marks`;
 }
