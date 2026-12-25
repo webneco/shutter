@@ -82,7 +82,7 @@ export function flaw(line: string, base: Pick<Base, "language">, said: string): 
 const tidy = (line: string) => line.replace(/["“”„«»]/g, "").replace(/\s+/g, " ").trim();
 
 const MAX_ASKS = 6;
-const IMPATIENT_MS = 2500;
+const IMPATIENT_MS = 1200;
 
 /**
  * Asks twice at once and takes the first answer that passes `pick`, because the owner is waiting.

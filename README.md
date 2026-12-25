@@ -26,9 +26,9 @@ It works in 11 languages: Hindi, Marathi, English, Gujarati, Tamil, Telugu, Kann
 
 | Product | Its part |
 | --- | --- |
-| Saaras | Writes the owner's answer down, with the time of every word for the captions |
+| Saaras | Writes the owner's answer down, and times every word both of them say for the captions |
 | Sarvam 105B | Thinks as the customer: what to doubt, when to give in, and the words for the post |
-| Bulbul | Gives the customer her voice |
+| Bulbul | Gives the customer her voice. With a voice model that takes stage directions, she acts the line: confused, cross, a laugh, a sigh (`src/lib/server/acting.ts`) |
 
 ## How it stays honest
 
