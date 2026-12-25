@@ -238,6 +238,11 @@ ${flavour(base.language, FLAVOUR.opening)}`,
   return voiced(base, { ...draft, mood: doubtful(draft.mood) });
 }
 
+/** Tomorrow's customer walks in with the doubt the owner picked from yesterday's advice. */
+export async function chosenOpening(base: Base, doubt: string): Promise<CustomerLine> {
+  return voiced(base, { heard: "", line: doubt, mood: "doubt" });
+}
+
 function conversation(state: TalkState, answer: string): string {
   const lines = state.turns.flatMap((t) => [`You: ${t.asked}`, `Shopkeeper: ${t.answered}`]);
   return [goods(state), ...lines, `You: ${state.asked}`, `Shopkeeper: ${answer}`].join("\n");

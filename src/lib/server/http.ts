@@ -3,7 +3,7 @@ import { SarvamError } from "./sarvam";
 
 /** The phone turns these codes into words in the owner's own interface language. */
 export type Problem =
-  | "no_key" | "slow_down" | "day_full" | "busy" | "bad_audio" | "too_long" | "expired" | "bad_request" | "card_unread" | "say_unclear" | "dub_full" | "dub_failed" | "broken";
+  | "no_key" | "slow_down" | "day_full" | "busy" | "bad_audio" | "too_long" | "expired" | "bad_request" | "card_unread" | "say_unclear" | "dub_full" | "dub_failed" | "call_unset" | "call_failed" | "broken";
 
 export function fail(problem: Problem, status: number) {
   return NextResponse.json({ problem }, { status, headers: { "Cache-Control": "no-store" } });

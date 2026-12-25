@@ -196,6 +196,113 @@
   margin-top: 1rem;
 }
 
+.live {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 56px;
+  margin-top: 0.75rem;
+  padding: 0.5rem 1rem;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 800;
+  cursor: pointer;
+}
+.live small {
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.call {
+  position: absolute;
+  inset: auto 0 0;
+  max-height: 62%;
+  overflow: auto;
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+  color: #fff;
+}
+.call p {
+  font-weight: 700;
+  text-align: center;
+}
+.heard {
+  width: min(100%, 26rem);
+  margin-top: 0.25rem;
+  padding: 0.75rem;
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.heard h2 {
+  font-size: 1.125rem;
+}
+.heard ol {
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.375rem;
+}
+.heard li {
+  justify-self: start;
+  padding: 0.35rem 0.7rem;
+  border-radius: 10px;
+  background: var(--yellow);
+  font-weight: 600;
+}
+.heard li[data-by="owner"] {
+  justify-self: end;
+  background: #e4ebfa;
+  color: var(--blue-deep);
+}
+.heard .examples button {
+  text-align: left;
+}
+
+.hooks {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 2px solid #e6dcd6;
+}
+.styles {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+.styles button {
+  display: grid;
+  justify-items: start;
+  gap: 0.15rem;
+  min-height: 52px;
+  padding: 0.5rem 0.875rem;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+.styles button small {
+  font-weight: 600;
+}
+.styles button[aria-pressed="true"] {
+  background: var(--red);
+  color: #fff;
+  border-color: var(--red);
+}
+.coach {
+  margin: 0.5rem 0 1rem;
+}
+.hooks .examples {
+  margin-top: 0.5rem;
+}
+
 /* Open: the buttons sit on the counter the canvas draws. */
 .counter {
   position: absolute;

@@ -4,7 +4,7 @@ import type { Language } from "./languages";
 import type { Spoken } from "./scene/timeline";
 import type { Problem } from "./server/http";
 import { openSound, toWav } from "./sound";
-import type { DubLook, Post, Subtitles, TalkAnswered, TalkStarted, Who } from "./types";
+import type { Coach, DubLook, Post, Subtitles, TalkAnswered, TalkStarted, Who } from "./types";
 
 export class TalkError extends Error {
   constructor(readonly problem: Problem | "offline") {
@@ -31,10 +31,10 @@ async function send<T>(path: string, init: RequestInit): Promise<T> {
   });
 }
 
-export const callCustomer = (sells: string, price: string, language: Language, who: Who) =>
+export const callCustomer = (sells: string, price: string, language: Language, who: Who, doubt?: string) =>
   send<TalkStarted>("/api/talk", {
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ sells, price: price || undefined, language, who }),
+    body: JSON.stringify({ sells, price: price || undefined, language, who, doubt: doubt || undefined }),
   });
 
 export function sendAnswer(state: string, audio: Blob) {
@@ -46,6 +46,18 @@ export function sendAnswer(state: string, audio: Blob) {
 
 export const askForPost = (state: string, to?: Language) =>
   send<Post>("/api/talk/post", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state, to }) });
+
+/** Token Factory: other openings for the video, a line of advice and tomorrow's doubts. */
+export const askForCoach = (state: string, to?: Language) =>
+  send<Coach>("/api/talk/coach", { headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state, to }) });
+
+/** Whether the live call with a Voice Agents customer is set up on this server. */
+export async function liveCallReady(): Promise<boolean> {
+  const response = await fetch("/api/call").catch(() => null);
+  if (!response?.ok) return false;
+  const body = (await response.json().catch(() => null)) as { ready?: boolean } | null;
+  return body?.ready === true;
+}
 
 export const askForSubtitles = (state: string, to: Language) =>
   send<Subtitles>("/api/talk/subtitles", {

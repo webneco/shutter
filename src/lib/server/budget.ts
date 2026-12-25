@@ -6,7 +6,7 @@ import { getCache } from "@vercel/functions";
  * limit as close, not exact.
  */
 /** Reading a rate card costs more than a whole talk, and one card serves many talks. A dub costs far more than either. */
-const PER_TALK = { talk: 1, answer: 3, card: 0.25, say: 1, dub: 0.03 } as const;
+const PER_TALK = { talk: 1, answer: 3, card: 0.25, say: 1, dub: 0.03, call: 0.1 } as const;
 
 export function dailyLimit(step: keyof typeof PER_TALK): number {
   const talks = Number(process.env.DAILY_TALKS);
