@@ -1032,6 +1032,7 @@ function Cowork({
                 {copied === "url" ? t.copiedTick : t.copy}
               </button>
             </div>
+            <p>{t.coworkStep1Help}</p>
           </li>
           <li>
             <b>{t.coworkStep2}</b>

@@ -45,10 +45,11 @@ It works in 11 languages: Hindi, Marathi, English, Gujarati, Tamil, Telugu, Kann
 
 ### Set up Cowork
 
-1. In [Sarvam Cowork](https://indus.sarvam.ai/indus), open **Connectors** and choose **Add Your Own Connector**.
-2. Paste `https://shutter-dukaan.vercel.app/api/mcp` and pick no sign-in. Opening that address in a browser shows the connector and its three tools.
-3. Import `cowork/SKILL.md` as a skill.
-4. Make an agent, give it the Shutter connector and the skill, and attach a scheduled task for 9 AM. [`cowork/agent-prompt.md`](cowork/agent-prompt.md) has the instructions and the reminder to paste.
+1. In [Sarvam Cowork](https://indus.sarvam.ai/indus), open **Connectors** and press **Add Custom MCP**.
+2. Paste `https://shutter-dukaan.vercel.app/api/mcp` and pick **No sign-in**. Opening that address in a browser shows the connector and its three tools.
+3. Open the **Custom** tab. From the **⋯** menu on Shutter, press **Check** (it should find three tools) and turn on **Use in my chats**. Cowork can say "Couldn't save the MCP server" after 30 seconds and still have saved it, so look here before adding it again.
+4. Import `cowork/SKILL.md` as a skill.
+5. Make an agent, give it the Shutter connector and the skill, and attach a scheduled task for 9 AM. [`cowork/agent-prompt.md`](cowork/agent-prompt.md) has the instructions and the reminder to paste.
 
 The closed drawer under the form on the page, **Automate daily with Cowork**, lets the owner preview a week of videos: **Preview my 7-day plan** asks the connector for seven days of customer doubts, and **Use this today** on any day starts the talk with that day's doubt. For the daily reminder, the owner picks a time (8 AM, 9 AM, 11 AM or 7 PM) and where it should come (Email, Slack or Cowork), and the reminder changes to match, with the shop filled in. The drawer also has the connector address, ready to copy, and a **Download Cowork Skill** button that saves `shutter-cowork-skill.md`.
 

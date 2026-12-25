@@ -5,10 +5,15 @@ Set this up once at [indus.sarvam.ai/indus](https://indus.sarvam.ai/indus). It t
 ## 1. Add the connector
 
 1. Open **Connectors**.
-2. Choose **Add Your Own Connector**.
+2. Press **Add Custom MCP** and name it **Shutter**.
 3. Paste the server URL: `https://shutter-dukaan.vercel.app/api/mcp`
-4. Choose **no sign-in**.
-5. Save it, and check that it connects. It should list three tools: `get_daily_doubt`, `generate_weekly_reel_plan` and `get_shutter_link`.
+4. Under **Authentication**, choose **No sign-in**. Then press **Add and Test**.
+5. Open the **Custom** tab. From the **⋯** menu on Shutter, press **Check**. It should say "Shutter is ready" and list three tools: `get_daily_doubt`, `generate_weekly_reel_plan` and `get_shutter_link`.
+6. In the same menu, turn on **Use in my chats**.
+
+### If it says "Couldn't save the MCP server"
+
+Cowork's own save can run out of time after 30 seconds. While it does, no request reaches Shutter, and the connector is usually saved anyway. Look under **Custom** before you add it again, or you end up with several copies. If **Check** finds the three tools, it works.
 
 ## 2. Make the agent
 
