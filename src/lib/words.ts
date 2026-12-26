@@ -30,7 +30,7 @@ export const WORDS = {
     again: "I couldn't hear you. Say it once more",
     heardYou: "I heard:",
     fix: "Not right? Say it again",
-    noisy: "It's loud there. Hold the phone close to your mouth.",
+    noisy: "It's loud. Hold the phone closer.",
     noisyFilm: "It was loud during your last answer. Check its captions, and answer again if a word is wrong.",
     replay: "Hear it again",
     leave: "Close the shop",
