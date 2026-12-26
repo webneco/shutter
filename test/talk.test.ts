@@ -5,6 +5,7 @@ import { MOODS } from "../src/lib/types";
 import { mixesLanguages } from "../src/lib/languages";
 import { newNumbers, wasSaid } from "../src/lib/grounding";
 import { captions, evenRows, guessWords, layOut, loudness, momentAt, RATE, timeWords, type Spoken } from "../src/lib/scene/timeline";
+import { calmRoom, clearness, NOISY_DB } from "../src/lib/noise";
 import { level, trim } from "../src/lib/sound";
 import { act } from "../src/lib/server/acting";
 import { insist, openingLine, subtitles } from "../src/lib/server/customer";
@@ -294,5 +295,37 @@ describe("the owner's sound", () => {
     const out = level(quiet);
     expect(Math.max(...out)).toBeGreaterThan(0.1);
     expect(Math.max(...out)).toBeLessThanOrEqual(0.91);
+  });
+
+  /** Three seconds of steady noise, with a voice that comes and goes in the middle second. */
+  const shop = (noise: number, voice: number) => {
+    let seed = 7;
+    const random = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
+    return new Float32Array(3 * RATE).map((_, i) => {
+      const said = i >= RATE && i < 2 * RATE ? Math.sin(i / 20) * voice * Math.max(0, Math.sin(i / 2400)) : 0;
+      return said + random() * noise;
+    });
+  };
+  it("cuts a loud room off both ends too", () => {
+    const seconds = trim(shop(0.05, 0.4)).length / RATE;
+    expect(seconds).toBeGreaterThan(1);
+    expect(seconds).toBeLessThan(1.6);
+  });
+  it("treats a loud room with nobody talking as no answer", () => expect(trim(shop(0.1, 0)).length).toBe(0));
+  it("knows a loud room from a quiet one", () => {
+    expect(clearness(shop(0.12, 0.4), RATE)).toBeLessThan(NOISY_DB);
+    expect(clearness(shop(0.003, 0.4), RATE)).toBeGreaterThan(30);
+  });
+  it("turns the room down and leaves the voice", () => {
+    const before = shop(0.05, 0.4);
+    const after = calmRoom(before);
+    const loud = (s: Float32Array, from: number, to: number) => Math.sqrt(s.slice(from, to).reduce((a, v) => a + v * v, 0) / (to - from));
+    expect(after.length).toBe(before.length);
+    expect(loud(after, RATE / 4, RATE / 2)).toBeLessThan(loud(before, RATE / 4, RATE / 2) * 0.5);
+    expect(loud(after, RATE * 1.05, RATE * 1.12)).toBeGreaterThan(loud(before, RATE * 1.05, RATE * 1.12) * 0.85);
+  });
+  it("measures the voice and not the room when it sets the loudness", () => {
+    const loud = level(shop(0.03, 0.4));
+    expect(Math.max(...loud.slice(0, RATE / 2))).toBeLessThan(0.05);
   });
 });

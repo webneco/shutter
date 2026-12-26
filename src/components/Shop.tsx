@@ -71,6 +71,8 @@ export function Shop() {
   const [problem, setProblem] = useState("");
   const [lines, setLines] = useState<Spoken[]>([]);
   const [seconds, setSeconds] = useState(0);
+  /** The last answer was given over a loud room, so a word may be wrong. */
+  const [noisy, setNoisy] = useState(false);
 
   const [post, setPost] = useState<Post | null>(null);
   const [shopName, setShopName] = useState("");
@@ -210,8 +212,8 @@ export function Shop() {
   async function finishSaying() {
     setSaying("wait");
     try {
-      const samples = await openAnswer(await mic.current!.stop());
-      const item = await sayGoods(await toWav(samples), language);
+      const { raw } = await openAnswer(await mic.current!.stop());
+      const item = await sayGoods(await toWav(raw), language);
       setItems((old) => [item, ...old.filter((o) => o.name !== item.name)].slice(0, 12));
       choose(item);
     } catch (error) {
@@ -300,10 +302,10 @@ export function Shop() {
     const shop = live.current!;
     setPhase("thinking");
     try {
-      const samples = await openAnswer(await mic.current!.stop());
+      const { raw, samples, noisy: loud } = await openAnswer(await mic.current!.stop());
       shop.wait("thinking");
       const sent = state.current;
-      const reply = await sendAnswer(sent, await toWav(samples));
+      const reply = await sendAnswer(sent, await toWav(raw));
       if (mine !== visit.current) return;
       if (!reply.line) throw new MicError("silent");
       const answer: Spoken = {
@@ -320,6 +322,7 @@ export function Shop() {
       before.current = sent;
       state.current = reply.state;
       setLines(all);
+      setNoisy(loud);
       setPhase("asking");
       // The words for the post arrive while she says her last line. The video works without them.
       const words = reply.last ? askForPost(reply.state).catch(() => null) : null;
@@ -585,6 +588,8 @@ export function Shop() {
   }
 
   const talking = phase !== "shut" && phase !== "film" && phase !== "call";
+  /** What was written down from the last answer, shown before it goes into the video. */
+  const heardLast = phase === "turn" && lines.length > 2 ? lines.at(-2)!.text : "";
   const status = {
     shut: "",
     coming: t.coming,
@@ -602,6 +607,15 @@ export function Shop() {
         <canvas ref={canvas} role="img" aria-label={status || t.sign} />
         {talking && (
           <div className={styles.counter}>
+            {heardLast && (
+              <div className={styles.check}>
+                <p>
+                  <small>{t.heardYou}</small> {heardLast}
+                </p>
+                {noisy && <p className={styles.loud}>{t.noisy}</p>}
+                <button onClick={answerAgain}>{t.fix}</button>
+              </div>
+            )}
             <p role="status">{problem || status}</p>
             <button
               ref={meter}
@@ -776,6 +790,7 @@ export function Shop() {
       {phase === "film" && (
         <section className={styles.result}>
           <h2>{t.ready}</h2>
+          {noisy && <p>{t.noisyFilm}</p>}
           <div className={styles.row}>
             <button className={styles.plain} onClick={togglePlay}>{playing ? t.pause : t.play}</button>
             <button className={styles.plain} onClick={answerAgain}>{t.redo}</button>

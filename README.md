@@ -17,7 +17,7 @@ Built for the Sarvam Year-End Hackathon, December 2026. Track: Post More Online.
 1. The owner types or simply says what they sell ("cotton kurti, four hundred fifty") and raises the shutter. Or they add a photo of their rate card and pick an item, and the customer argues over its real price.
 2. The customer asks the doubt that buyers of those goods really have.
 3. The owner answers aloud, as they would at the counter.
-4. The customer picks up the owner's own words and doubts them again.
+4. The customer picks up the owner's own words and doubts them again. The page shows what it heard, so a word lost in a noisy shop can be said again before it reaches the video.
 5. After two answers she gives in. The phone builds the MP4 itself, with captions timed to each word, and offers a line to post with it.
 6. A second row of captions carries the talk in English, or in any other of the languages below.
 7. On the finished video, three other openings can be tapped, and the line on top and the words to post change with them.
@@ -48,8 +48,8 @@ It works in 11 languages: Hindi, Marathi, English, Gujarati, Tamil, Telugu, Kann
 1. In [Sarvam Cowork](https://indus.sarvam.ai/indus), open **Connectors** and press **Add Custom MCP**.
 2. Paste `https://shutter-dukaan.vercel.app/api/mcp` and pick **No sign-in**. Opening that address in a browser shows the connector and its three tools.
 3. Open the **Custom** tab. From the **⋯** menu on Shutter, press **Check** (it should find three tools) and turn on **Use in my chats**. Cowork can say "Couldn't save the MCP server" after 30 seconds and still have saved it, so look here before adding it again.
-4. Import `cowork/SKILL.md` as a skill.
-5. Make an agent, give it the Shutter connector and the skill, and attach a scheduled task for 9 AM. [`cowork/agent-prompt.md`](cowork/agent-prompt.md) has the instructions and the reminder to paste.
+4. Open **Agents**, press **Create agent** and describe it with the instructions in [`cowork/agent-prompt.md`](cowork/agent-prompt.md). The builder attaches the Shutter connector by itself. `cowork/SKILL.md` can be added as a skill.
+5. Open **Scheduled tasks**, press **New task**, pick that agent, set 9 AM every day and paste the reminder from the same file. **Run now** tries it once, and the answer lands in **Recent chats**.
 
 The closed drawer under the form on the page, **Automate daily with Cowork**, lets the owner preview a week of videos: **Preview my 7-day plan** asks the connector for seven days of customer doubts, and **Use this today** on any day starts the talk with that day's doubt. For the daily reminder, the owner picks a time (8 AM, 9 AM, 11 AM or 7 PM) and where it should come (Email, Slack or Cowork), and the reminder changes to match, with the shop filled in. The drawer also has the connector address, ready to copy, and a **Download Cowork Skill** button that saves `shutter-cowork-skill.md`.
 
@@ -63,6 +63,7 @@ The closed drawer under the form on the page, **Automate daily with Cowork**, le
 
 - The model must name the words it doubts, and the server checks that the owner really said them (`src/lib/grounding.ts`).
 - The customer never praises the shop and never says a price nobody mentioned. A price comes only from the owner or their rate card, and an unclear one ("40/70") is left out.
+- In a loud shop words get lost. The app measures how far the voice stands above the room, says so when it is too little, and turns the room down in the video's sound (`src/lib/noise.ts`).
 - The video marks the customer as an AI voice, and a dubbed video as dubbed with AI voices.
 - A dub copies the voice in the talk, so the page asks owners to do it only with their own.
 
@@ -76,7 +77,7 @@ npm run dev
 
 Without a key: `npm run mock:sarvam` in one terminal, then `SARVAM_API_KEY=test SARVAM_BASE_URL=http://localhost:4010 npm run dev` in another.
 
-`npm test` checks the quote check, the choice of her line, spoken goods, rate card prices, the signed talk, the translated lines, caption timing, cutting up a dub, sound clean-up and the Cowork connector.
+`npm test` checks the quote check, the choice of her line, spoken goods, rate card prices, the signed talk, the translated lines, caption timing, cutting up a dub, sound clean-up in a loud room and the Cowork connector.
 
 ## Where things are
 

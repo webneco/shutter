@@ -1,3 +1,4 @@
+import { calmRoom, clearness, loudness, NOISY_DB, room } from "./noise";
 import { RATE } from "./scene/timeline";
 
 let context: AudioContext | null = null;
@@ -89,47 +90,50 @@ async function clean(buffer: AudioBuffer): Promise<Float32Array<ArrayBuffer>> {
   return (await offline.startRendering()).getChannelData(0);
 }
 
-/** Where the sound starts and stops, with a little air at both ends. Null when nothing was said. */
-function edges(samples: Float32Array<ArrayBuffer>, rate: number): [number, number] | null {
+/** Where the voice starts and stops, with a little air at both ends. Null when nothing was said. From a microphone, a loud room alone counts as nothing. */
+function edges(samples: Float32Array<ArrayBuffer>, rate: number, fromMic = false): [number, number] | null {
   const step = Math.round(rate / 50);
-  const energy: number[] = [];
-  for (let i = 0; i + step <= samples.length; i += step) {
-    let sum = 0;
-    for (let j = i; j < i + step; j++) sum += samples[j]! ** 2;
-    energy.push(Math.sqrt(sum / step));
-  }
-  const loudest = Math.max(0, ...energy);
-  const line = Math.max(0.004, loudest * 0.09);
-  const first = energy.findIndex((e) => e > line);
-  const last = energy.findLastIndex((e) => e > line);
-  if (loudest < 0.006 || last - first < 8) return null;
+  const energy = loudness(samples, rate);
+  const { floor, peak, line } = room(energy);
+  const first = energy.findIndex((e, i) => e > line && (energy[i + 1] ?? 0) > line);
+  const last = energy.findLastIndex((e, i) => e > line && (energy[i - 1] ?? 0) > line);
+  if (peak < 0.006 || (fromMic && peak < floor * 2.3) || last - first < 8) return null;
   return [Math.max(0, (first - 6) * step), Math.min(samples.length, (last + 12) * step)];
 }
 
 /** Cuts the quiet off both ends. */
 export function trim(samples: Float32Array<ArrayBuffer>, rate = RATE): Float32Array<ArrayBuffer> {
-  return samples.slice(...(edges(samples, rate) ?? [0, 0]));
+  return samples.slice(...(edges(samples, rate, true) ?? [0, 0]));
 }
 
-/** Brings the owner and the customer to the same loudness, without clipping. */
-export function level(samples: Float32Array<ArrayBuffer>, target = 0.12): Float32Array<ArrayBuffer> {
-  let sum = 0;
-  let voiced = 0;
-  for (const v of samples) {
-    if (Math.abs(v) < 0.01) continue;
-    sum += v * v;
-    voiced++;
-  }
-  if (voiced === 0) return samples;
-  const gain = Math.min(12, target / Math.sqrt(sum / voiced));
+/** Brings the owner and the customer to the same loudness, without clipping. Only the voice is measured, not the room. */
+export function level(samples: Float32Array<ArrayBuffer>, target = 0.12, rate = RATE): Float32Array<ArrayBuffer> {
+  const energy = loudness(samples, rate);
+  const { line } = room(energy);
+  const voiced = energy.filter((e) => e > line);
+  if (voiced.length === 0) return samples;
+  const gain = Math.min(12, target / Math.sqrt(voiced.reduce((sum, e) => sum + e * e, 0) / voiced.length));
   // A soft ceiling: quiet parts pass unchanged and peaks bend instead of cracking.
   return samples.map((v) => Math.tanh(v * gain * 1.1) / 1.1);
 }
 
-export async function openAnswer(recording: Blob): Promise<Float32Array<ArrayBuffer>> {
-  const samples = trim(await clean(await decode(await recording.arrayBuffer())));
-  if (samples.length === 0) throw new MicError("silent");
-  return level(samples.slice(0, (MAX_ANSWER_SECONDS + 2) * RATE));
+export type Answer = {
+  /** What Saaras hears: the voice as it was, room and all. */
+  raw: Float32Array<ArrayBuffer>;
+  /** What the video plays: the same moments with the room turned down. */
+  samples: Float32Array<ArrayBuffer>;
+  /** The room was loud enough to lose words in. */
+  noisy: boolean;
+};
+
+export async function openAnswer(recording: Blob): Promise<Answer> {
+  const heard = await clean(await decode(await recording.arrayBuffer()));
+  const found = edges(heard, RATE, true);
+  if (!found) throw new MicError("silent");
+  const clear = clearness(heard, RATE);
+  const [from, to] = [found[0], Math.min(found[1], found[0] + (MAX_ANSWER_SECONDS + 2) * RATE)];
+  const calm = clear < 30 ? calmRoom(heard) : heard;
+  return { raw: level(heard.slice(from, to)), samples: level(calm.slice(from, to)), noisy: clear < NOISY_DB };
 }
 
 /** Cuts the quiet off both ends, and says how many seconds came off the front. */
