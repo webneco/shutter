@@ -23,6 +23,12 @@ const EN_CHANNEL: Record<ReminderChannel, string> = {
   cowork: "and send me my 1-tap Shutter recording link here in Cowork.",
 };
 
+/** Without this Cowork runs the doubt, the openings and the link into one paragraph. */
+const LAYOUT: Record<PageTongue, string> = {
+  en: "Format the reply in Markdown: the doubt in bold, then a blank line, then the 3 openings as a numbered list with one opening per item, then a blank line, then the link in a paragraph of its own.",
+  hi: "जवाब Markdown में लिखो: ग्राहक का शक bold में, फिर एक खाली लाइन, फिर 3 शुरुआत की नंबर वाली लिस्ट, फिर एक खाली लाइन, और आख़िर में लिंक अलग लाइन में।",
+};
+
 /** The reminder a shopkeeper pastes into a Cowork scheduled task, with their shop, time and delivery place filled in. */
 export function reminderFor(
   shop: { sells: string; price: string; language: Language },
@@ -33,14 +39,15 @@ export function reminderFor(
   const goods = shop.sells.trim();
   const lang = languageOf(shop.language);
   const evening = time === "7 PM";
+  const layout = channel === "cowork" ? " " + LAYOUT[tongue] : "";
   if (tongue === "hi") {
     const when = evening ? "हर शाम 7 बजे" : "हर " + HI_TIME[time];
     const place = goods ? "मेरी दुकान के लिए, जो " + goods + (shop.price ? " (₹" + shop.price + ")" : "") + " बेचती है," : "मेरी दुकान के लिए";
-    return when + " Shutter connector से " + place + " आज के ग्राहक का शक और वीडियो की 3 शुरुआत " + lang.native + " में लाओ, " + HI_CHANNEL[channel];
+    return when + " Shutter connector से " + place + " आज के ग्राहक का शक और वीडियो की 3 शुरुआत " + lang.native + " में लाओ, " + HI_CHANNEL[channel] + layout;
   }
   const when = evening ? "Every evening at 7 PM" : "Every morning at " + time;
   const place = goods ? "for my shop, which sells " + goods + (shop.price ? " (₹" + shop.price + ")" : "") + "," : "for my shop";
-  return when + ", use the Shutter connector to fetch today's customer doubt and 3 video openings " + place + " in " + lang.name + ", " + EN_CHANNEL[channel];
+  return when + ", use the Shutter connector to fetch today's customer doubt and 3 video openings " + place + " in " + lang.name + ", " + EN_CHANNEL[channel] + layout;
 }
 
 /** The doubt as the talk accepts it: at most 120 letters, cut at a word. */

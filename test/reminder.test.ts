@@ -4,9 +4,9 @@ import { doubtForTalk, reminderFor } from "../src/lib/reminder";
 describe("the Cowork reminder", () => {
   const shop = { sells: "silver anklets", price: "1200", language: "hi-IN" as const };
 
-  it("starts at 9 AM in Cowork, as before", () => {
+  it("starts at 9 AM in Cowork, and says how to lay the answer out", () => {
     expect(reminderFor(shop, "en")).toBe(
-      "Every morning at 9 AM, use the Shutter connector to fetch today's customer doubt and 3 video openings for my shop, which sells silver anklets (₹1200), in Hindi, and send me my 1-tap Shutter recording link here in Cowork.",
+      "Every morning at 9 AM, use the Shutter connector to fetch today's customer doubt and 3 video openings for my shop, which sells silver anklets (₹1200), in Hindi, and send me my 1-tap Shutter recording link here in Cowork. Format the reply in Markdown: the doubt in bold, then a blank line, then the 3 openings as a numbered list with one opening per item, then a blank line, then the link in a paragraph of its own.",
     );
   });
 

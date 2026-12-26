@@ -17,7 +17,7 @@ Cowork's own save can run out of time after 30 seconds. While it does, no reques
 
 ## 2. Make the agent
 
-In the **Agent Builder**, create an agent named **Shutter daily video**, attach the Shutter connector, and add the skill in [`cowork/SKILL.md`](SKILL.md). Paste this as the agent's instructions:
+A scheduled task needs an agent, so make this first. Open **Agents** and press **Create agent**. It asks what the agent should do: say it is named **Shutter daily video**, uses the Shutter connector, and follows the instructions below. The builder finds and attaches the connector by itself, and can try the agent before you save it. You can also add the skill in [`cowork/SKILL.md`](SKILL.md).
 
 ```text
 You help a small shop owner in India post one short video every day with Shutter.
@@ -29,16 +29,20 @@ When asked for today's video, today's customer doubt, or a morning reminder:
 
 When asked to plan the week, call generate_weekly_reel_plan and list Day 1 to Day 7 with each day's objection, angle and shutter_url.
 
+Write in Markdown: the doubt in bold, the openings as a numbered list, and the link in a paragraph of its own.
+
 If a tool fails, call get_shutter_link and send that link.
 Never invent a doubt, price, discount or promise, and never post anything for the owner.
 ```
 
 ## 3. Schedule the morning reminder
 
-Add a **Scheduled Task** for the agent, every day at **9:00 AM** India time, with this prompt. Put in your own goods, price and language:
+Open **Scheduled tasks**, press **New task**, pick the **Shutter daily video** agent and set it to every day at **9:00 AM** India time, with this prompt. Put in your own goods, price and language:
 
 ```text
-Every morning at 9 AM, use the Shutter connector to fetch today's customer doubt and 3 video openings for my shop, which sells silver anklets (₹1200), in Hindi, and send me my 1-tap Shutter recording link.
+Every morning at 9 AM, use the Shutter connector to fetch today's customer doubt and 3 video openings for my shop, which sells silver anklets (₹1200), in Hindi, and send me my 1-tap Shutter recording link here in Cowork. Format the reply in Markdown: the doubt in bold, then a blank line, then the 3 openings as a numbered list with one opening per item, then a blank line, then the link in a paragraph of its own.
 ```
+
+Press **Run now** on the task's own page to try it once. The answer comes as a new chat under **Recent chats**.
 
 The link in the reminder opens Shutter with the goods, the price and the language already filled in, so the owner only raises the shutter and answers.
