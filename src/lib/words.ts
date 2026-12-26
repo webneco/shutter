@@ -109,6 +109,13 @@ export const WORDS = {
     coworkPrompt: "Your 9 AM reminder",
     coworkCopyPrompt: "Copy the reminder",
     coworkOpen: "Open Sarvam Cowork",
+    coworkCheck: "Check the Cowork connector",
+    coworkCheckWhy: "This talks to the connector the same way Sarvam Cowork does, and shows the tools it finds.",
+    coworkCheckButton: "Test Cowork connector",
+    coworkCheckAgain: "Test it again",
+    coworkCheckWait: "Asking the connector which tools it has",
+    coworkCheckOk: "The connector answered. Cowork can use these tools:",
+    coworkCheckFailed: "The connector didn't answer with its tools. Try again in a minute.",
   },
   hi: {
     sign: "शटर",
@@ -217,6 +224,13 @@ export const WORDS = {
     coworkPrompt: "सुबह 9 बजे का reminder",
     coworkCopyPrompt: "Reminder कॉपी करो",
     coworkOpen: "Sarvam Cowork खोलो",
+    coworkCheck: "Cowork connector जाँचो",
+    coworkCheckWhy: "ये connector से वैसे ही बात करता है जैसे Sarvam Cowork करता है, और जो tools मिलते हैं वो दिखाता है।",
+    coworkCheckButton: "Cowork connector test करो",
+    coworkCheckAgain: "फिर से test करो",
+    coworkCheckWait: "Connector से पूछ रहे हैं कि उसके पास कौन से tools हैं",
+    coworkCheckOk: "Connector ने जवाब दिया। Cowork ये tools इस्तेमाल कर सकता है:",
+    coworkCheckFailed: "Connector ने अपने tools नहीं बताए। एक मिनट बाद फिर करो।",
   },
 } as const;
 

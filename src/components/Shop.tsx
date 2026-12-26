@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Item } from "@/lib/card";
 import { startLiveCall, type LiveCall, type Said } from "@/lib/call";
+import { checkCoworkConnector, type ListedTool } from "@/lib/cowork-check";
 import { LANGUAGES, languageOf, type Language } from "@/lib/languages";
 import { readPrefill, SHUTTER_URL } from "@/lib/link";
 import { doubtForTalk, REMINDER_CHANNELS, REMINDER_TIMES, reminderFor, type ReminderChannel, type ReminderTime } from "@/lib/reminder";
@@ -928,6 +929,7 @@ const SKILL_FILE = "/shutter-cowork-skill.md";
 
 type PlanDay = { day: number; objection: string; angle: string };
 type PlanState = { status: "idle" | "loading" | "done" | "failed"; days: PlanDay[]; sells: string; language: Language | "" };
+type CheckState = { status: "idle" | "loading" | "done" | "failed"; tools: ListedTool[] };
 
 /** Asks the Cowork connector on this site for a week of customer doubts. */
 async function fetchWeek(sells: string, price: string, language: Language): Promise<PlanDay[]> {
@@ -966,6 +968,7 @@ function Cowork({
   const [time, setTime] = useState<ReminderTime>("9 AM");
   const [channel, setChannel] = useState<ReminderChannel>("cowork");
   const [plan, setPlan] = useState<PlanState>({ status: "idle", days: [], sells: "", language: "" });
+  const [check, setCheck] = useState<CheckState>({ status: "idle", tools: [] });
   const drawer = useRef<HTMLDetailsElement>(null);
   const reminder = reminderFor({ sells, price, language }, tongue, time, channel);
   const hasShop = sells.trim().length >= 2;
@@ -991,6 +994,16 @@ function Cowork({
       setPlan({ status: "done", days, ...shop });
     } catch {
       setPlan({ status: "failed", days: [], ...shop });
+    }
+  }
+
+  async function testConnector() {
+    if (check.status === "loading") return;
+    setCheck({ status: "loading", tools: [] });
+    try {
+      setCheck({ status: "done", tools: await checkCoworkConnector() });
+    } catch {
+      setCheck({ status: "failed", tools: [] });
     }
   }
 
@@ -1033,6 +1046,27 @@ function Cowork({
               </li>
             ))}
           </ol>
+        )}
+      </section>
+
+      <section className={styles.connectorCheck} aria-labelledby="cowork-check">
+        <h2 id="cowork-check">{t.coworkCheck}</h2>
+        <p>{t.coworkCheckWhy}</p>
+        <button type="button" className={styles.checkButton} disabled={check.status === "loading"} onClick={() => void testConnector()}>
+          {check.status === "loading" ? t.coworkCheckWait : check.status === "done" ? t.coworkCheckAgain : t.coworkCheckButton}
+        </button>
+        <p role="status" className={styles.weekStatus}>
+          {check.status === "loading" ? t.coworkCheckWait : check.status === "done" ? t.coworkCheckOk : check.status === "failed" ? t.coworkCheckFailed : ""}
+        </p>
+        {check.status === "done" && (
+          <ul className={styles.tools}>
+            {check.tools.map((tool) => (
+              <li key={tool.name}>
+                <code>{tool.name}</code>
+                <span>{tool.title}</span>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
 

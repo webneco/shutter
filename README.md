@@ -32,7 +32,7 @@ It works in 11 languages: Hindi, Marathi, English, Gujarati, Tamil, Telugu, Kann
 | --- | --- |
 | Saaras | Writes the owner's answer down, and times every word both of them say for the captions |
 | Sarvam 105B | Thinks as the customer: what to doubt, when to give in, and the words for the post |
-| Prism | Weighs every line she could say, for sense and for how real it sounds, and the best one is spoken. A rule can catch a made-up price; it can't catch a line that makes no sense |
+| Sarvam Prism | Weighs every line she could say, for sense and for how real it sounds, and the best one is spoken. A rule can catch a made-up price; it can't catch a line that makes no sense |
 | Dictate | Turns the owner's spoken words about the goods into a clean name and a price, so nobody has to type |
 | Mayura | Carries the talk into a second Indian language under the captions, and the words of a dubbed video into its language, so a Marathi shop also reaches people who read Tamil. Sarvam 105B first writes the talk in plain English with the whole talk in view, because one short line of street speech on its own is easy to take the wrong way |
 | Document AI | Reads the items and prices off a photo of the rate card, in any script, so the talk is about the owner's own goods and the price tag in the video is the real one |
@@ -51,7 +51,7 @@ It works in 11 languages: Hindi, Marathi, English, Gujarati, Tamil, Telugu, Kann
 4. Open **Agents**, press **Create agent** and describe it with the instructions in [`cowork/agent-prompt.md`](cowork/agent-prompt.md). The builder attaches the Shutter connector by itself. `cowork/SKILL.md` can be added as a skill.
 5. Open **Scheduled tasks**, press **New task**, pick that agent, set 9 AM every day and paste the reminder from the same file. **Run now** tries it once, and the answer lands in **Recent chats**.
 
-The closed drawer under the form on the page, **Automate daily with Cowork**, lets the owner preview a week of videos: **Preview my 7-day plan** asks the connector for seven days of customer doubts, and **Use this today** on any day starts the talk with that day's doubt. For the daily reminder, the owner picks a time (8 AM, 9 AM, 11 AM or 7 PM) and where it should come (Email, Slack or Cowork), and the reminder changes to match, with the shop filled in. The drawer also has the connector address, ready to copy, and a **Download Cowork Skill** button that saves `shutter-cowork-skill.md`.
+The closed drawer under the form on the page, **Automate daily with Cowork**, lets the owner preview a week of videos: **Preview my 7-day plan** asks the connector for seven days of customer doubts, and **Use this today** on any day starts the talk with that day's doubt. For the daily reminder, the owner picks a time (8 AM, 9 AM, 11 AM or 7 PM) and where it should come (Email, Slack or Cowork), and the reminder changes to match, with the shop filled in. The drawer also has the connector address, ready to copy, and a **Download Cowork Skill** button that saves `shutter-cowork-skill.md`. **Test Cowork connector** talks to the connector the way Cowork does (`initialize`, then `tools/list`) and shows the tools it finds, so anyone can check the connector from the page.
 
 | Tool | What it gives the agent |
 | --- | --- |

@@ -789,3 +789,58 @@
   background: var(--blue);
   color: #fff;
 }
+
+/* Checks the connector live, the way Cowork talks to it. */
+.connectorCheck {
+  margin-top: 1rem;
+  padding: 0.25rem 0.875rem 1rem;
+  border: 2px solid #e6dcd6;
+  border-radius: 14px;
+}
+.connectorCheck h2 {
+  margin-top: 0.625rem;
+}
+.connectorCheck p {
+  font-size: 1rem;
+  display: block;
+  overflow: visible;
+}
+.checkButton {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 0.75rem;
+  padding: 0.25rem 1rem;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 800;
+  cursor: pointer;
+}
+.checkButton:disabled {
+  background: #efe6df;
+  color: #6b564c;
+  cursor: progress;
+}
+.tools {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tools li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.625rem;
+  margin-top: 0;
+  padding: 0.625rem 0.875rem;
+  border-radius: 12px;
+  background: #e4ebfa;
+}
+.tools code {
+  font-weight: 700;
+  color: var(--blue-deep);
+  overflow-wrap: anywhere;
+}
