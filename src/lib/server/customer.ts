@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { newNumbers, wasSaid } from "@/lib/grounding";
 import { inOwnScript, languageOf, mixesLanguages, voiceFor, type Language } from "@/lib/languages";
+import { brokenLetters, misspelt } from "@/lib/spelling";
 import { MOODS, type CustomerLine, type Mood, type Post, type Voice, type Who } from "@/lib/types";
 import { act } from "./acting";
 import { SarvamError, hear, judge, speak, think, translate } from "./sarvam";
@@ -74,6 +75,7 @@ export function flaw(line: string, base: Pick<Base, "language">, said: string): 
   if (line.length > MAX_LINE) return "long";
   if (!inOwnScript(line, base.language)) return "script";
   if (mixesLanguages(line, base.language)) return "mixed";
+  if (brokenLetters(line)) return "spelling";
   // Bulbul stumbles on words that switch letters in the middle of a line.
   if (base.language !== "en-IN" && /[a-z]/i.test(line)) return "latin";
   if (newNumbers(line, said).length > 0) return "number";
@@ -206,6 +208,48 @@ async function timed(audio: string, language: Language): Promise<Voice> {
   return { audio, words };
 }
 
+/**
+ * Asks several times at once and gathers up to `want` answers that pass `pick`. With one in hand it waits
+ * only `patience` for the others. Like `insist`, a bad answer is replaced, and only a model that keeps failing is an error.
+ */
+export function gather<T, R>(ask: (reason: boolean) => Promise<T>, pick: (value: T) => R | null, want: number, patience: number): Promise<R[]> {
+  return new Promise((resolve, reject) => {
+    const found: R[] = [];
+    let asked = 0;
+    let waiting = 0;
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settle = (end: () => void) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      end();
+    };
+    const once = async () => {
+      if (settled || asked >= MAX_ASKS) return;
+      const reason = asked < THOUGHTFUL_ASKS;
+      asked++;
+      waiting++;
+      let failed: unknown = new SarvamError("think", 502);
+      try {
+        const picked = pick(await ask(reason));
+        waiting--;
+        if (picked !== null) {
+          found.push(picked);
+          timer ??= setTimeout(() => settle(() => resolve(found)), patience);
+        } else void once();
+      } catch (error) {
+        waiting--;
+        failed = error;
+        if (error instanceof SarvamError && error.status === 502) void once();
+      }
+      if (found.length >= want || (waiting === 0 && found.length > 0)) settle(() => resolve(found));
+      else if (waiting === 0) settle(() => reject(failed));
+    };
+    for (let i = 0; i < want; i++) void once();
+  });
+}
+
 const Rewritten = z.object({ line: z.string() });
 
 /**
@@ -232,7 +276,7 @@ export async function inTalkLanguage(text: string, { language }: Pick<Base, "lan
     ({ line }) => {
       const clean = tidy(line);
       const fits = clean.length >= 2 && clean.length <= text.length * 2 + 40;
-      return fits && inOwnScript(clean, language) && !mixesLanguages(clean, language) && newNumbers(clean, text).length === 0 ? clean : null;
+      return fits && inOwnScript(clean, language) && !mixesLanguages(clean, language) && !brokenLetters(clean) && newNumbers(clean, text).length === 0 ? clean : null;
     },
   );
 }
@@ -367,10 +411,66 @@ export async function writePost(state: TalkState, to = state.language): Promise<
 const TWO_SENSES = /\bbleed(s|ing)?\b/i;
 const PLAIN = `Use the plainest words, with only one meaning. A colour comes out, it never "bleeds" or "runs".`;
 
+/** How many headlines to choose from, and how long to wait for more once there is one. */
+const HEADLINES = 3;
+const MORE_MS = 900;
+
+/** The goods in the script of the talk, for their spelling. An owner often types them in English letters. */
+async function goodsIn({ sells }: TalkState, language: Language): Promise<string> {
+  if (language === "en-IN") return "";
+  if (inOwnScript(sells, language)) return sells;
+  if (!inOwnScript(sells, "en-IN")) return "";
+  const named = await translate(sells, language).catch(() => "");
+  return inOwnScript(named, language) && !brokenLetters(named) ? tidy(named) : "";
+}
+
+/** A misspelt hashtag is dropped, because the words before it carry the post. */
+const dropTags = (caption: string, bad: (text: string) => boolean) =>
+  caption.replace(/\s*#[\p{L}\p{M}\p{N}_]+/gu, (tag) => (bad(tag.replaceAll("_", " ")) ? "" : tag)).trim();
+
+/** Prism picks the headline that reads as one whole question and says nothing new about the goods. */
+async function clearest(posts: Post[], talk: string, language: Language): Promise<Post> {
+  if (posts.length === 1) return posts[0]!;
+  const { name } = languageOf(language);
+  const asked = Object.fromEntries(
+    posts.flatMap((_, i) => [
+      [
+        `whole${i}`,
+        {
+          ask: `Is headline ${i + 1} one whole question in ${name} that a stranger understands at once?`,
+          yes: "A complete sentence with its verb, in correct everyday grammar, every word spelled right",
+          no: "Cut off, missing its verb, wrong grammar, or a misspelt word",
+        },
+      ],
+      [
+        `true${i}`,
+        {
+          ask: `Does headline ${i + 1} ask only about what was said in the talk?`,
+          yes: "The customer's own doubt about these goods",
+          no: "Names a material, kind, brand or trouble that nobody in the talk spoke of",
+        },
+      ],
+    ]),
+  );
+  try {
+    const weight = await judge({ talk, headlines: Object.fromEntries(posts.map(({ hook }, i) => [`headline ${i + 1}`, hook])) }, asked, JUDGE_MS);
+    const weighed = posts.map((post, i) => ({ post, weight: weight[`whole${i}`]! * weight[`true${i}`]! })).sort((a, b) => b.weight - a.weight);
+    console.info("headlines", weighed.map(({ weight }) => weight.toFixed(2)).join(" "));
+    return weighed[0]!.post;
+  } catch {
+    return posts[0]!;
+  }
+}
+
 async function postIn(state: TalkState, language: Language): Promise<Post> {
+  const named = await goodsIn(state, language);
   const said = [goods(state), ...state.turns.flatMap((t) => [`Customer: ${t.asked}`, `Shopkeeper: ${t.answered}`])].join("\n");
   const { name } = languageOf(language);
-  const post = await insist(
+  const known = { goods: named, said: state.turns.map((t) => `${t.asked} ${t.answered}`).join(" ") };
+  const bad = (text: string) => misspelt(text, known);
+  /** Good in every way but its spelling. It is used only when nothing better comes. */
+  let spare: Post | undefined;
+  const posts = await gather(
     (reason) =>
       think({
         reason,
@@ -380,21 +480,32 @@ async function postIn(state: TalkState, language: Language): Promise<Post> {
         system: `You write the text a small shop owner in India posts with a short video. The video is a customer's doubt and the owner's answer. Write in ${name}, in its own script, as the owner would.
 - "hook": what the customer doubts about these goods, as one complete question of 3 to 6 words ending in "?", for the big letters on the video. Name the goods in it, so it makes sense to someone who has not heard the talk.${language === "hi-IN" ? " Like: जूते बारिश झेल लेंगे?" : " Like, in English: Will these shoes survive the rain?"}
 - "caption": one or two short sentences with the answer, then three hashtags. Use only facts the shopkeeper said. No promise, price, number or superlative he did not say. No emoji.${language === "en-IN" ? `\n- ${PLAIN}` : ""}`,
-        user: `${said}\n\nWrite "hook" and "caption" in ${name}, in ${name} script.`,
+        user: `${said}\n\nWrite "hook" and "caption" in ${name}, in ${name} script.${named && named !== state.sells ? ` These goods are called ${JSON.stringify(named)} in ${name}. Spell them so.` : ""}`,
       }),
-    ({ hook, caption }) =>
-      hook.length <= 48 &&
-      hook.trim().endsWith("?") &&
-      hook.trim().split(/\s+/).length >= 3 &&
-      !TWO_SENSES.test(`${hook} ${caption}`) &&
-      caption.length <= 400 &&
-      inOwnScript(hook, language) &&
-      inOwnScript(caption.replace(/#\S+/g, ""), language) &&
-      newNumbers(`${hook} ${caption}`, said).length === 0
-        ? { hook: tidy(hook), caption: caption.trim() }
-        : null,
-  );
-  return post;
+    ({ hook, caption }) => {
+      const fits =
+        hook.length <= 48 &&
+        hook.trim().endsWith("?") &&
+        hook.trim().split(/\s+/).length >= 3 &&
+        !TWO_SENSES.test(`${hook} ${caption}`) &&
+        caption.length <= 400 &&
+        inOwnScript(hook, language) &&
+        inOwnScript(caption.replace(/#\S+/g, ""), language) &&
+        newNumbers(`${hook} ${caption}`, said).length === 0;
+      if (!fits) return null;
+      const post = { hook: tidy(hook), caption: dropTags(caption, bad) };
+      if (!bad(`${post.hook} ${post.caption}`)) return post;
+      console.warn("headline misspelt");
+      spare ??= post;
+      return null;
+    },
+    HEADLINES,
+    MORE_MS,
+  ).catch((error) => {
+    if (spare) return [spare];
+    throw error;
+  });
+  return clearest(posts, said, language);
 }
 
 const Meant = z.object({ means: z.string(), english: z.string() });

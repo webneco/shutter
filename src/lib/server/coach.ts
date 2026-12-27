@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { newNumbers } from "@/lib/grounding";
 import { inOwnScript, languageOf, type Language } from "@/lib/languages";
+import { misspelt } from "@/lib/spelling";
 import type { Coach, HookStyle } from "@/lib/types";
 import { SarvamError, coach } from "./sarvam";
 import type { TalkState } from "./state";
@@ -36,6 +37,7 @@ export async function reelCoach(state: TalkState, video: Language = state.langua
   const spoken = languageOf(state.language).name;
   const shown = languageOf(video).name;
   const said = talkOf(state);
+  const known = { goods: state.sells, said };
   const draft = await coach({
     schema: Draft,
     temperature: 0.6,
@@ -54,7 +56,7 @@ Use only facts the shopkeeper said. Never add a price, number, promise, brand or
 
   const clean = (line: string, language: Language, max: number) => {
     const text = tidy(line);
-    return text.length > 0 && text.length <= max && inOwnScript(text.replace(/#\S+/g, "") || text, language) && newNumbers(text, said).length === 0
+    return text.length > 0 && text.length <= max && inOwnScript(text.replace(/#\S+/g, "") || text, language) && !misspelt(text, known) && newNumbers(text, said).length === 0
       ? text
       : null;
   };
