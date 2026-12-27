@@ -794,7 +794,7 @@ export function Shop() {
                 ) : (
                   <>
                     <p>
-                      <small>{t.heardYou}</small> {heardLast}
+                      <small>{lines.at(-2)!.read ? t.toldHer : t.heardYou}</small> {heardLast}
                     </p>
                     {noisy && <p className={styles.loud}>{t.noisy}</p>}
                     <button onClick={() => setGoingBack(true)}>{t.fix}</button>

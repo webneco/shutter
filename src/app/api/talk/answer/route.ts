@@ -33,7 +33,9 @@ export async function POST(request: Request) {
     if (!state || state.turns.length >= ANSWERS) return fail("expired", 409);
     if (!(await withinBudget("answer"))) return fail("day_full", 429);
 
-    const answer = typed ? { transcript: await inTalkLanguage(typed, state), words: [] } : await hear(audio as Blob, state.language);
+    const answer = typed
+      ? { transcript: await inTalkLanguage(typed, state).catch(() => typed), words: [] }
+      : await hear(audio as Blob, state.language);
     const reply = (body: TalkAnswered) =>
       NextResponse.json(body, { headers: { "Cache-Control": "no-store" } });
     if (answer.transcript.length < 2) return reply({ answer, voice: null, line: null, state: sealed, last: false });
