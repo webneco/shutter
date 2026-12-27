@@ -77,12 +77,14 @@ describe("the week planner", () => {
   });
 
   it("reports the search and the writing, and signs the session", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-27T10:00:00+05:30") });
     const { agent } = fakeAgent(searchEvents, draft);
     const steps: string[] = [];
     const plan = await planWeek(agent, { shop }, (step) => steps.push(step), new AbortController().signal);
     expect(steps).toEqual(["search", "search", "write"]);
     expect(plan.days[6]?.occasion).toBe("लोहड़ी");
     expect(openWeek(plan.state)).toMatchObject({ session: "session-1", shop, dates, searched: true });
+    vi.useRealTimers();
   });
 
   it("changes the plan in the same session and keeps its dates", async () => {

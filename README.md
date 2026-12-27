@@ -55,13 +55,13 @@ flowchart LR
 
 | Sarvam product | Its part | Where |
 | --- | --- | --- |
-| Sarvam 105B | Thinks as the customer, writes the post, and puts a typed English answer into her language | [`customer.ts`](src/lib/server/customer.ts) |
+| Sarvam 105B | Thinks as the customer, writes the post, and puts an answer typed in English letters ("bill par likh doonga") into her script | [`customer.ts`](src/lib/server/customer.ts) |
 | Sarvam Prism | Weighs every line and headline for sense, so the best one is used. A rule catches a made-up price; it can't catch a line that makes no sense | [`customer.ts`](src/lib/server/customer.ts) |
 | Bulbul | Her voice, acted with stage directions: confused, cross, a laugh, a sigh. It also reads a typed answer aloud | [`acting.ts`](src/lib/server/acting.ts) |
 | Saaras | Writes the owner's answer down, and times both voices for the captions | [`sarvam.ts`](src/lib/server/sarvam.ts) |
 | Dictate | Turns "cotton kurti, four hundred fifty" into a name and a price | [`sarvam.ts`](src/lib/server/sarvam.ts) |
 | Document AI | Reads goods and prices off a photo of the rate card, so she argues over the real price | [`sarvam.ts`](src/lib/server/sarvam.ts) |
-| Mayura | Captions in a second language. Sarvam 105B first writes the talk in plain English with the whole talk in view, because one short line of street speech is easy to take wrongly | [`sarvam.ts`](src/lib/server/sarvam.ts) |
+| Mayura | Puts a typed English answer into her language, and makes the captions in a second language. For captions, Sarvam 105B first writes the talk in plain English with the whole talk in view, because one short line of street speech is easy to take wrongly | [`sarvam.ts`](src/lib/server/sarvam.ts) |
 | Content Studio | Dubs the talk into another language in the owner's own voice | [`dub.ts`](src/lib/dub.ts) |
 | Token Factory | An open-weight model offers three openings, says what convinced her, and gives two doubts for tomorrow | [`coach.ts`](src/lib/server/coach.ts) |
 | Voice Agents | A live call with a customer who can cut in. A doubt she raised can become today's video | [`call.ts`](src/lib/call.ts) |
@@ -85,6 +85,7 @@ Times are from the live site on a laptop, on 27 December 2026 unless a row says 
 | --- | --- |
 | Her first doubt | 3.4 to 5.1 seconds, 3 talks |
 | Her reply to an answer | 2.0 to 5.1 seconds, 8 spoken answers; 2.2 and 3.7 seconds of server time for two typed in English letters |
+| English typed in the other 9 languages | On 28 December, 18 short answers all became real sentences. Put back into English, 16 kept their meaning and 2 didn't: in Telugu, coffee beans "roasted every morning" were also eaten, and in Malayalam an umbrella that won't "turn over" won't "spin". No native speaker has checked them yet |
 | A 7-day plan | 30 to 50 seconds, and 7 to 12 for a change to it |
 | A dub into another language | 67 and 72 seconds, 2 dubs on 25 December |
 | Hearing in a loud shop | At 10 dB above the noise, every word that was right in a quiet room was still right. At 5 dB words go wrong. Computer-made voices and noise |
@@ -97,6 +98,7 @@ Times are from the live site on a laptop, on 27 December 2026 unless a row says 
 
 - Not tested yet: a busy shop at rush hour, and a rate card photographed in a real shop.
 - A typed answer is read in a man's voice for now.
+- A short typed answer can change its meaning on the way into another language. The page shows what she was told, so check it before the video.
 - The finished talk is a sample. Its shop is made up and its two answers were written for it; the customer's lines, the headline and the post came out of the live app.
 - All visitors share a daily limit of 200 talks and 6 dubs.
 
