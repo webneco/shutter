@@ -9,7 +9,6 @@ const config: NextConfig = {
   },
   async headers() {
     return [
-      { source: "/3d/(.*)", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
       {
         source: "/(.*)",
         headers: [
