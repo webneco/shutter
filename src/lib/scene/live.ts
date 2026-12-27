@@ -183,7 +183,7 @@ export class LiveShop {
 
   /** Her namaste, with her hands folded. */
   private greet() {
-    if (!this.greeting || this.hello || this.still) return;
+    if (!this.greeting || this.hello || this.line || this.still) return;
     const { text, samples } = this.greeting;
     const ctx = audioContext();
     const source = ctx.createBufferSource();
@@ -322,7 +322,7 @@ export class LiveShop {
 
     // She sets off as soon as the shutter is out of her way.
     if (this.shutterGoal === 0 && open > 0.86) this.walk = (this.walk ?? 0) + step;
-    if (this.walk !== null && this.walk > WALK_SECONDS - 0.2 && this.arrivals.length) this.greet();
+    if (!this.home && this.walk !== null && this.walk > WALK_SECONDS - 0.2) this.greet();
     if (this.here()) this.arrive();
 
     const said = this.line ?? this.hello;

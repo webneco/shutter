@@ -479,12 +479,17 @@
   color: rgb(255 255 255 / 0.65);
 }
 .mic[data-busy="true"] span {
+  position: relative;
   border-color: rgb(255 255 255 / 0.25);
-  border-top-color: var(--yellow);
-  animation: spin 1.1s linear infinite;
 }
-.mic[data-busy="true"] svg {
-  animation: spin 1.1s linear infinite reverse;
+.mic[data-busy="true"] span::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: 5px solid transparent;
+  border-top-color: var(--yellow);
+  border-radius: 50%;
+  animation: spin 1.1s linear infinite;
 }
 @keyframes spin {
   to {
