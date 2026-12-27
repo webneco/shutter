@@ -213,7 +213,7 @@ export const WORDS = {
     weekAgentWhy: "Sarvam का agent आने वाले त्योहार और मौसम देखता है, फिर आपके सामान के लिए सात वीडियो सोचता है। कुछ बदलना हो तो उसे बता दो।",
     weekSearch: "देख रहे हैं कि इस हफ़्ते क्या आने वाला है",
     weekWrite: "आपके सात दिन लिख रहे हैं",
-    weekFor: (name: string) => `${name} के लिए`,
+    weekFor: (name: string) => `मौका: ${name}`,
     weekChange: "कुछ बदलना है?",
     weekChangeHint: "रविवार को दुकान बंद है",
     weekChangeSend: "प्लान बदलो",

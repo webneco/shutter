@@ -977,6 +977,7 @@ function Cowork({
   const [hasAgent, setHasAgent] = useState(false);
   const [check, setCheck] = useState<CheckState>({ status: "idle", tools: [] });
   const drawer = useRef<HTMLDetailsElement>(null);
+  const week = useRef<HTMLElement>(null);
   const reminder = reminderFor({ sells, price, language }, tongue, time, channel);
   const hasShop = sells.trim().length >= 2;
   // A plan belongs to the shop it was written for.
@@ -1006,8 +1007,7 @@ function Cowork({
     setStep("search");
     if (hasAgent) {
       try {
-        const week = await askPlanner({ ...shop, price }, setStep);
-        return setPlan({ status: "done", ...week, ...shop });
+        return setPlan({ status: "done", ...(await askPlanner({ ...shop, price }, setStep)), ...shop });
       } catch {
         // The connector can still write a week, without the look at what is coming up.
         setStep("write");
@@ -1026,10 +1026,12 @@ function Cowork({
     if (!plan.state || wish.length < 2 || changing === "loading") return;
     setChanging("loading");
     try {
-      const week = await askPlanner({ state: plan.state, change: wish }, () => undefined);
-      setPlan({ ...plan, ...week });
+      const changed = await askPlanner({ state: plan.state, change: wish }, () => undefined);
+      setPlan({ ...plan, ...changed });
       setChange("");
       setChanging("idle");
+      // The box is under the seventh day, so show the changed week from its top.
+      week.current?.scrollIntoView({ behavior: calm() ? "auto" : "smooth" });
     } catch {
       setChanging("failed");
     }
@@ -1064,7 +1066,7 @@ function Cowork({
       <summary>{t.cowork}</summary>
       <p>{t.coworkWhy}</p>
 
-      <section className={styles.week} aria-labelledby="cowork-week">
+      <section className={styles.week} aria-labelledby="cowork-week" ref={week}>
         <h2 id="cowork-week">{t.coworkWeek}</h2>
         <p>{!hasShop ? t.coworkWeekNeed : hasAgent ? t.weekAgentWhy : t.coworkWeekWhy}</p>
         <button type="button" className={styles.preview} disabled={!hasShop || plan.status === "loading" || changing === "loading"} onClick={() => void preview()}>
