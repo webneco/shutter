@@ -247,6 +247,12 @@ export function Shop() {
 
   function closeShop() {
     visit.current++;
+    // The link opened the sample once. After that a reload should keep the visitor in their own shop.
+    const link = new URL(window.location.href);
+    if (link.searchParams.has("sample")) {
+      link.searchParams.delete("sample");
+      window.history.replaceState(null, "", link);
+    }
     void call.current?.stop().catch(() => undefined);
     call.current = null;
     mic.current?.release();
