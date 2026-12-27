@@ -30,6 +30,11 @@ export class Pace {
     return false;
   }
 
+  /** Nothing has been given up yet. */
+  get easy() {
+    return this.step === 0;
+  }
+
   get shadows() {
     return STEPS[this.step]!.shadows;
   }

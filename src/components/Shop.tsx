@@ -12,12 +12,14 @@ import { shrink } from "@/lib/photo";
 import { Mic, MicError, MAX_ANSWER_SECONDS, audioContext, openAnswer, openLine, toWav } from "@/lib/sound";
 import type { Video } from "@/lib/scene/export";
 import type { Fonts } from "@/lib/scene/frame";
-import { LiveShop } from "@/lib/scene/live";
+import { bell } from "@/lib/scene/effects";
+import { LiveShop, type Hello } from "@/lib/scene/live";
 import { openWorld } from "@/lib/world/open";
 import { RATE, guessWords, layOut, timeWords, type Film, type Spoken } from "@/lib/scene/timeline";
-import { TalkError, askForCoach, askForPost, askForSubtitles, callCustomer, dub, liveCallReady, readCard, sayGoods, sendAnswer } from "@/lib/talk";
+import { TalkError, askForCoach, askForPost, askForSubtitles, callCustomer, dub, liveCallReady, readCard, sayGoods, sendAnswer, sheGreets } from "@/lib/talk";
 import type { Coach, CustomerLine, HookStyle, Post, Who } from "@/lib/types";
 import { PROBLEMS, WORDS, type Tongue } from "@/lib/words";
+import { Icon } from "./Icon";
 import styles from "./Shop.module.css";
 
 /** Her voice was picked by ear from four. The uncle is drawn and voiced too. */
@@ -112,6 +114,7 @@ export function Shop() {
   const visit = useRef(0);
   const phaseNow = useRef<Phase>("shut");
   phaseNow.current = phase;
+  const hellos = useRef<Partial<Record<Language, Hello>>>({});
   const finish = useRef<() => void>(() => {});
   const finishSay = useRef<() => void>(() => {});
 
@@ -124,6 +127,20 @@ export function Shop() {
   useEffect(() => {
     document.documentElement.lang = tongue;
   }, [tongue]);
+  // Her namaste in the chosen language. She greets with folded hands alone when it can't be had.
+  useEffect(() => {
+    if (hellos.current[language]) return;
+    const soon = setTimeout(() => {
+      sheGreets(language)
+        .then((hello) => (hellos.current[language] = hello))
+        .catch(() => undefined);
+    }, 700);
+    return () => clearTimeout(soon);
+  }, [language]);
+  // The bell on the counter says whose turn it is.
+  useEffect(() => {
+    if (phase === "turn") bell();
+  }, [phase]);
   useEffect(() => {
     live.current?.chat(phase === "call" && callStage === "speaking");
   }, [phase, callStage]);
@@ -150,18 +167,22 @@ export function Shop() {
     if (wide()) shop.peek(WHO);
     let here = true;
     void openWorld().then((opened) => {
-      if (!opened || !here) return;
-      shop.useWorld(opened);
-      if (wide() && phaseNow.current === "shut") shop.peek(WHO);
+      if (opened && here) shop.useWorld(opened);
     });
     const fit = new ResizeObserver(([entry]) => {
       const { width, height } = entry!.contentRect;
+      shop.low = !wide();
       if (width && height) shop.resize(width, height);
     });
     fit.observe(el.parentElement!);
+    const point = (e: PointerEvent) => {
+      if (e.pointerType === "mouse") shop.pointer = [(e.clientX / window.innerWidth) * 2 - 1, (e.clientY / window.innerHeight) * 2 - 1];
+    };
+    window.addEventListener("pointermove", point, { passive: true });
     return () => {
       here = false;
       fit.disconnect();
+      window.removeEventListener("pointermove", point);
       shop.destroy();
       mic.current?.release();
     };
@@ -274,8 +295,9 @@ export function Shop() {
     setLines([]);
     setPost(null);
     setPhase("coming");
-    shop.sign = what;
-    void loadFonts(fonts.current!, what);
+    void loadFonts(fonts.current!, `${what}${hellos.current[language]?.text ?? ""}`);
+    shop.greeting = hellos.current[language] ?? null;
+    window.scrollTo(0, 0);
     shop.raise();
     try {
       const started = await callCustomer(what, price, language, WHO, doubt);
@@ -370,6 +392,7 @@ export function Shop() {
     live.current!.hearing = level;
     let raf = requestAnimationFrame(function follow() {
       meter.current?.style.setProperty("--level", level().toFixed(3));
+      meter.current?.style.setProperty("--gone", Math.min(1, (performance.now() - began) / 1000 / MAX_ANSWER_SECONDS).toFixed(4));
       raf = requestAnimationFrame(follow);
     });
     const clock = setInterval(() => {
@@ -556,8 +579,8 @@ export function Shop() {
     setCallStage("connecting");
     setPhase("call");
     const shop = live.current!;
-    shop.sign = what;
-    void loadFonts(fonts.current!, what);
+    shop.greeting = null;
+    window.scrollTo(0, 0);
     shop.raise();
     void shop.enter(WHO);
     try {
@@ -604,6 +627,12 @@ export function Shop() {
     await openShop(sells, doubt);
   }
 
+  function hearAgain() {
+    const last = lines.at(-1)!;
+    setPhase("asking");
+    void live.current!.say(last.words, last.mood, last.samples).then(() => setPhase((p) => (p === "asking" ? "turn" : p)));
+  }
+
   const talking = phase !== "shut" && phase !== "film" && phase !== "call";
   /** What was written down from the last answer, shown before it goes into the video. */
   const heardLast = phase === "turn" && lines.length > 2 ? lines.at(-2)!.text : "";
@@ -622,6 +651,25 @@ export function Shop() {
     <main className={styles.street} data-phase={phase}>
       <div className={styles.shop}>
         <canvas ref={canvas} role="img" aria-label={status || t.sign} />
+        {(talking || phase === "call") && (
+          <div className={styles.bar}>
+            <button onClick={phase === "call" ? leaveCall : closeShop} aria-label={t.leave} title={t.leave}>
+              <Icon name="close" />
+            </button>
+            <p>{sells}</p>
+            {phase === "call" ? <span /> : (
+              <button disabled={phase !== "turn"} onClick={hearAgain} aria-label={t.replay} title={t.replay}>
+                <Icon name="replay" />
+              </button>
+            )}
+          </div>
+        )}
+        {phase === "coming" && (
+          <p className={styles.title} aria-hidden="true">
+            <small>{t.today}</small>
+            {sells}
+          </p>
+        )}
         {talking && (
           <div className={styles.counter}>
             {heardLast && (
@@ -633,34 +681,23 @@ export function Shop() {
                 <button onClick={answerAgain}>{t.fix}</button>
               </div>
             )}
-            <p role="status">{problem || status}</p>
+            <p role="status" className={styles.status} data-problem={!!problem}>{problem || status}</p>
             <button
               ref={meter}
               className={styles.mic}
               data-on={phase === "recording"}
+              data-busy={phase === "thinking" || phase === "coming"}
               disabled={phase !== "turn" && phase !== "recording"}
               onClick={phase === "recording" ? finishAnswer : startAnswer}
             >
+              <span><Icon name={phase === "recording" ? "stop" : "mic"} size={36} /></span>
               {phase === "recording" ? t.done : t.speak}
             </button>
-            <div className={styles.side}>
-              <button
-                disabled={phase !== "turn"}
-                onClick={() => {
-                  const last = lines.at(-1)!;
-                  setPhase("asking");
-                  void live.current!.say(last.words, last.mood, last.samples).then(() => setPhase((p) => (p === "asking" ? "turn" : p)));
-                }}
-              >
-                {t.replay}
-              </button>
-              <button onClick={closeShop}>{t.leave}</button>
-            </div>
           </div>
         )}
         {phase === "call" && (
           <div className={styles.call}>
-            <p role="status">
+            <p role="status" className={styles.status} data-problem={!!problem}>
               {problem ||
                 (callStage === "connecting"
                   ? t.calling
@@ -674,10 +711,11 @@ export function Shop() {
             </p>
             {callStage !== "ended" ? (
               <button className={styles.mic} data-on="true" disabled={callStage === "connecting"} onClick={() => void endCall()}>
+                <span><Icon name="hang" size={36} /></span>
                 {t.hangUp}
               </button>
             ) : (
-              <button className={styles.mic} onClick={leaveCall}>{t.callBack}</button>
+              <button className={styles.main} onClick={leaveCall}>{t.callBack}</button>
             )}
           {phase === "call" && callSaid.length > 0 && (
             <section className={styles.heard} aria-live="polite">
@@ -704,19 +742,24 @@ export function Shop() {
   
           </div>
         )}
-  
-        </div>
+        {phase === "film" && (
+          <button className={styles.play} data-on={playing} onClick={togglePlay} aria-label={playing ? t.pause : t.play}>
+            <span><Icon name={playing ? "pause" : "play"} size={36} /></span>
+          </button>
+        )}
+      </div>
 
       {phase === "shut" && (
         <section className={styles.intro}>
-          <button className={styles.tongue} lang={tongue === "en" ? "hi" : "en"} onClick={() => setTongue(tongue === "en" ? "hi" : "en")}>
-            {t.other}
-          </button>
-          <h1 className={styles.sign}>
-            <span lang="hi">{t.sign}</span>
-            <small>{t.under}</small>
-          </h1>
-          <p className={styles.promise}>{t.promise}</p>
+          <header className={styles.head}>
+            <button className={styles.tongue} lang={tongue === "en" ? "hi" : "en"} onClick={() => setTongue(tongue === "en" ? "hi" : "en")}>
+              {t.other}
+            </button>
+            <h1 className={styles.sign}>
+              <span lang="hi">{t.sign}</span>
+              <small>{t.under}</small>
+            </h1>
+          </header>
           <form
             className={styles.ask}
             onSubmit={(e) => {
@@ -724,6 +767,7 @@ export function Shop() {
               void openShop();
             }}
           >
+            <p className={styles.promise}>{t.promise}</p>
             <label htmlFor="sells">{t.sells}</label>
             <div className={styles.goods}>
               <input
@@ -738,10 +782,11 @@ export function Shop() {
                 }}
               />
               <button type="button" data-on={saying === "on"} disabled={saying === "wait" || reading} onClick={saying === "on" ? finishSaying : startSaying}>
+                <Icon name={saying === "on" ? "stop" : "mic"} size={22} />
                 {saying === "on" ? t.sayDone : saying === "wait" ? t.sayWait : t.say}
               </button>
             </div>
-            <div className={styles.examples}>
+            <div className={styles.examples} data-row="true">
               {(items.length > 0 ? items : t.examples.map((name) => ({ name, price: "" }))).map((item) => (
                 <button key={item.name} type="button" aria-pressed={sells === item.name} onClick={() => choose(item)}>
                   {item.name}
@@ -749,38 +794,47 @@ export function Shop() {
                 </button>
               ))}
             </div>
-            <label className={styles.card} aria-busy={reading}>
-              {reading ? t.cardReading : hasCard ? t.cardAgain : t.card}
-              {!reading && <small>{hasCard ? t.cardPick : t.cardWhy}</small>}
-              <input
-                type="file"
-                accept="image/*"
-                disabled={reading}
-                onChange={(e) => {
-                  void openCard(e.target.files?.[0]);
-                  e.target.value = "";
-                }}
-              />
-            </label>
-            <label htmlFor="language">{t.language}</label>
-            <select id="language" value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
-              {LANGUAGES.map((l) => (
-                <option key={l.code} value={l.code}>
-                  {nameOf(l)}
-                </option>
-              ))}
-            </select>
-            <button className={styles.main} disabled={reading || saying !== ""}>{t.open}</button>
-            <button
-              type="button"
-              className={styles.live}
-              disabled={reading || saying !== ""}
-              onClick={() => (liveReady ? void takeCall() : say("call_unset"))}
-            >
-                {t.live}
-              <small>{t.liveWhy}</small>
+            <div className={styles.speaks}>
+              <label htmlFor="language">{t.language}</label>
+              <select id="language" value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
+                {LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code}>
+                    {nameOf(l)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button className={styles.main} disabled={reading || saying !== ""}>
+              <Icon name="up" size={26} />
+              {t.open}
             </button>
             <p role="alert" className={styles.problem}>{problem}</p>
+            <div className={styles.tiles}>
+              <label className={styles.tile} aria-busy={reading}>
+                <Icon name="camera" />
+                <b>{reading ? t.cardReading : hasCard ? t.cardAgain : t.card}</b>
+                {!reading && <small>{hasCard ? t.cardPick : t.cardWhy}</small>}
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={reading}
+                  onChange={(e) => {
+                    void openCard(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+              <button
+                type="button"
+                className={styles.tile}
+                disabled={reading || saying !== ""}
+                onClick={() => (liveReady ? void takeCall() : say("call_unset"))}
+              >
+                <Icon name="phone" />
+                <b>{t.live}</b>
+                <small>{t.liveWhy}</small>
+              </button>
+            </div>
           </form>
           <p className={styles.small}>{t.noFace}</p>
           <Cowork
@@ -808,12 +862,9 @@ export function Shop() {
         <section className={styles.result}>
           <h2>{t.ready}</h2>
           {noisy && <p>{t.noisyFilm}</p>}
-          <div className={styles.row}>
-            <button className={styles.plain} onClick={togglePlay}>{playing ? t.pause : t.play}</button>
-            <button className={styles.plain} onClick={answerAgain}>{t.redo}</button>
-          </div>
           <label className={styles.photo} data-empty={!photo}>
-            {photo ? t.photoChange : t.photo}
+            <Icon name="camera" />
+            <b>{photo ? t.photoChange : t.photo}</b>
             {!photo && <small>{t.photoWhy}</small>}
             <input
               type="file"
@@ -827,6 +878,8 @@ export function Shop() {
           <label htmlFor="shop-name">{t.shop}</label>
           <input id="shop-name" value={shopName} maxLength={28} placeholder={t.shopHint} autoComplete="organization" onChange={(e) => setShopName(e.target.value)} />
 
+          <div className={styles.pair}>
+          <div>
           <label htmlFor="second">{t.second}</label>
           <select
             id="second"
@@ -842,6 +895,8 @@ export function Shop() {
             ))}
           </select>
 
+          </div>
+          <div>
           <label htmlFor="voices">{t.voices}</label>
           <select
             id="voices"
@@ -858,6 +913,10 @@ export function Shop() {
             ))}
           </select>
 
+          </div>
+          </div>
+
+          <div className={styles.act}>
           {voices && !dubbed ? (
             <>
               <button className={styles.main} disabled={dubbing !== null} onClick={makeDub} style={{ "--done": dubbing ?? 0 } as React.CSSProperties}>
@@ -867,15 +926,25 @@ export function Shop() {
             </>
           ) : video ? (
             <div className={styles.row}>
-              {canShare && <button className={styles.main} onClick={share}>{t.share}</button>}
-              <a className={canShare ? styles.plain : styles.main} href={video.url} download={video.name}>{t.save}</a>
+              {canShare && (
+                <button className={styles.main} onClick={share}>
+                  <Icon name="share" />
+                  {t.share}
+                </button>
+              )}
+              <a className={canShare ? styles.plain : styles.main} href={video.url} download={video.name}>
+                <Icon name="save" />
+                {t.save}
+              </a>
             </div>
           ) : (
             <button className={styles.main} disabled={progress !== null || translating} onClick={make} style={{ "--done": progress ?? 0 } as React.CSSProperties}>
+              {!translating && progress === null && <Icon name="film" />}
               {translating ? t.secondWait : progress === null ? t.make : `${t.making} ${Math.round(progress * 100)}%`}
             </button>
           )}
           <p role="alert" className={styles.problem}>{problem}</p>
+          </div>
 
           {(coaching || advice) && (
             <div className={styles.hooks}>
@@ -932,7 +1001,10 @@ export function Shop() {
               </button>
             </div>
           )}
-          <button className={styles.quiet} onClick={closeShop}>{t.next}</button>
+          <div className={styles.row}>
+            <button className={styles.plain} onClick={answerAgain}>{t.redo}</button>
+            <button className={styles.plain} onClick={closeShop}>{t.next}</button>
+          </div>
         </section>
       )}
     </main>

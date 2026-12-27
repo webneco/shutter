@@ -61,7 +61,7 @@ const HANDS: Record<Mood, PoseName[]> = {
 };
 const HAND_SECONDS = 2.1;
 
-/** She needs this long from the far side of the street to the counter. */
+/** She needs this long from the far side of the street to the counter. At 0 she stands there and waits. */
 export const WALK_SECONDS = 2.7;
 const NAMASTE = [WALK_SECONDS - 0.35, WALK_SECONDS + 1.45] as const;
 export const ARRIVE_SECONDS = NAMASTE[1];
@@ -255,13 +255,15 @@ export class Actor {
     const gone = share < 0.72 ? share * 1.163 : 0.8374 + 0.1626 * (1 - (1 - (share - 0.72) / 0.28) ** 2);
     const at = (s: number): [number, number] => {
       const k = 1 - s;
-      return [k ** 3 * 1.55 + 3 * k * k * s * 1.05 + 3 * k * s * s * -0.02, k ** 3 * -5 + 3 * k * k * s * -3.6 + 3 * k * s * s * -1.1];
+      return [k ** 3 * 0.42 + 3 * k * k * s * 0.85 + 3 * k * s * s * 0.06, k ** 3 * -5.2 + 3 * k * k * s * -3.5 + 3 * k * s * s * -1.1];
     };
     const [x, z] = at(gone);
     const [x2, z2] = at(Math.min(1, gone + 0.02));
-    const gait = clamp((1 - share) * 6) * clamp(walk * 5 + 0.4);
-    const heading = Math.atan2(x2 - x, Math.max(1e-4, z2 - z));
+    const gait = clamp((1 - share) * 6) * clamp(walk * 5);
+    const heading = Math.atan2(x2 - x, Math.max(1e-4, z2 - z)) * Math.max(gait, walk > 0 ? 0 : 0.7);
     const phase = gone * 5.2 * 1.9;
-    return { at: [x, Math.abs(Math.cos(phase)) * 0.022 * gait, z] as [number, number, number], turn: heading * gait, phase, gait };
+    // The road lies lower than the shop, so she comes up a few steps.
+    const low = -0.62 * (1 - gone) ** 1.6;
+    return { at: [x, low + Math.abs(Math.cos(phase)) * 0.022 * gait, z] as [number, number, number], turn: heading, phase, gait };
   }
 }

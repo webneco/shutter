@@ -11,6 +11,10 @@ export type Shot = { z: number; y: number; half: number; /** Share of the height
 export const SHOTS = {
   /** Deep in the shop, looking at the closed shutter. */
   back: { z: 3.35, y: 1.6, half: 0.37, over: 0.51 },
+  /** Before the talk, on a phone: the opening sits high, above the form. */
+  home: { z: 2.75, y: 1.58, half: 0.33, over: 0.2 },
+  /** Before the talk, on a laptop. */
+  front: { z: 2.75, y: 1.58, half: 0.335, over: 0.45 },
   /** The whole opening, while she comes in from the street. */
   wide: { z: 2.3, y: 1.58, half: 0.335, over: 0.47 },
   /** Across the counter. */
@@ -41,6 +45,8 @@ export type View = {
   alone?: boolean;
   /** Nobody in the picture yet. */
   empty?: boolean;
+  /** Where the owner's head is, in metres off the middle. Near things move more than far ones. */
+  look?: [number, number];
 };
 
 export type Loader = {
@@ -318,6 +324,7 @@ export class World {
   /** Draws one picture. The result stays on `canvas` until the next one. */
   draw(view: View, body: Body | null, dt: number): HTMLCanvasElement {
     const { width, height, shot, open, voice, time } = view;
+    const [lookX, lookY] = view.look ?? [0, 0];
     const size = this.renderer.getSize(new THREE.Vector2());
     if (size.x !== width || size.y !== height) this.renderer.setSize(width, height, false);
 
@@ -367,7 +374,7 @@ export class World {
     this.camera.projectionMatrix.makePerspective(left, left + shot.half * 2 * near, top, top - tall * near, near, 40, this.camera.coordinateSystem);
     this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
     // A person never holds quite still.
-    this.camera.position.set(Math.sin(time * 0.5) * 0.008, shot.y + Math.sin(time * 0.8 + 1) * 0.004, shot.z);
+    this.camera.position.set(lookX + Math.sin(time * 0.5) * 0.008, shot.y + lookY + Math.sin(time * 0.8 + 1) * 0.004, shot.z);
     this.camera.updateMatrixWorld();
     this.renderer.render(this.scene, this.camera);
     return this.renderer.domElement;

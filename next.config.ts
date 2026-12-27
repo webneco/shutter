@@ -5,7 +5,7 @@ const config: NextConfig = {
   // A preview has no Sarvam key of its own, so its talks go through the live site.
   async rewrites() {
     if (process.env.VERCEL_ENV !== "preview") return [];
-    return { beforeFiles: [{ source: "/api/:path*", destination: "https://shutter-dukaan.vercel.app/api/:path*" }], afterFiles: [], fallback: [] };
+    return { beforeFiles: [{ source: "/api/:path((?!greet/).*)", destination: "https://shutter-dukaan.vercel.app/api/:path" }], afterFiles: [], fallback: [] };
   },
   async headers() {
     return [

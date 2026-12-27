@@ -1,14 +1,16 @@
-/* A small Indian shop: a painted blue shutter, a red signboard lettered in yellow, a wooden counter. */
+/* A small Indian shop in the evening: teal walls, a red signboard lettered in yellow, a warm bulb. */
 :root {
   --sign: var(--sign-face), var(--anek-deva), var(--anek-beng), var(--anek-gujr), var(--anek-guru), var(--anek-knda), var(--anek-mlym), var(--anek-orya), var(--anek-taml), var(--anek-telu), sans-serif;
   --text: var(--anek-deva), var(--anek-beng), var(--anek-gujr), var(--anek-guru), var(--anek-knda), var(--anek-mlym), var(--anek-orya), var(--anek-taml), var(--anek-telu), sans-serif;
-  --blue: #123a8c;
-  --blue-light: #1a4aa8;
-  --blue-deep: #0b2560;
-  --yellow: #ffc61a;
+  --teal: #0f5c4f;
+  --teal-light: #17806e;
+  --teal-deep: #0a3d35;
+  --mint: #dcefe6;
+  --sand: #f6e6c8;
+  --yellow: #ffb81c;
   --red: #d4231a;
   --ink: #26120b;
-  --paper: #ffffff;
+  --paper: #fff8ec;
 }
 
 * {
@@ -17,7 +19,11 @@
 
 body {
   margin: 0;
-  background: repeating-linear-gradient(var(--blue-light) 0 9px, var(--blue) 9px 20px, var(--blue-deep) 20px 22px);
+  background:
+    radial-gradient(60rem 40rem at 78% -8%, rgb(255 190 92 / 0.3), transparent 70%),
+    repeating-linear-gradient(rgb(255 255 255 / 0.028) 0 10px, transparent 10px 21px, rgb(0 0 0 / 0.16) 21px 23px),
+    #0c2e29;
+  background-attachment: fixed;
   color: #fff;
   font-family: var(--text);
   font-size: 1.125rem;

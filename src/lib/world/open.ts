@@ -37,7 +37,8 @@ function able(): boolean {
 
 /**
  * Loads the 3D shop once. Null means this phone keeps the drawn one: no WebGL 2, very little
- * memory, or the owner asked their browser to save data.
+ * memory, or the owner asked their browser to save data. One that turns out too slow goes back to
+ * the drawn shop by itself, see pace.ts.
  */
 export function openWorld(): Promise<World | null> {
   opened ??= able() ? build().catch((error) => (console.warn("3D shop not available", error), null)) : Promise.resolve(null);
@@ -50,7 +51,6 @@ async function build(): Promise<World | null> {
     alpha: true,
     antialias: true,
     powerPreference: "high-performance",
-    failIfMajorPerformanceCaveat: asked() !== "1",
   });
   if (!context) return null;
   const [three, { GLTFLoader }, { MeshoptDecoder }, { World }] = await Promise.all([

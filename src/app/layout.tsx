@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     "An AI customer walks into your shop with a doubt. Answer by voice and the talk becomes a captioned video for Instagram and WhatsApp Status.",
 };
 
-export const viewport: Viewport = { themeColor: "#123a8c", colorScheme: "light", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#0c2e29", colorScheme: "light", viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

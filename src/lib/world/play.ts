@@ -6,6 +6,10 @@ import { mixShots, SHOTS, type View, type World } from "./world";
 
 export const QUIET: Mind = { mood: "listening", speaking: false, within: 0, lips: null, loud: 0, hearing: 0, walking: null };
 
+/** In the video she sits a little lower, so the captions stay off her face. */
+const NEAR = { ...SHOTS.talk, half: 0.248, over: 0.51 };
+const FAR = { ...SHOTS.hear, over: 0.5 };
+
 const ease = (x: number) => x * x * (3 - 2 * x);
 
 /** Plays the talk in the 3D shop, for the page and for the saved video. It keeps her pose from one frame to the next. */
@@ -44,7 +48,7 @@ export class FilmPlayer {
     this.lean += ((hers ? 1 : 0) - this.lean) * (1 - Math.exp(-dt * 3.2));
     const near = ease(Math.min(1, Math.max(0, this.lean)));
     // The camera creeps in a little as she talks.
-    const shot = mixShots(SHOTS.hear, SHOTS.talk, near);
+    const shot = mixShots(FAR, NEAR, near);
     const view: View = { ...size, shot, open: 1, voice, time };
     if (film.photo) {
       view.alone = true;

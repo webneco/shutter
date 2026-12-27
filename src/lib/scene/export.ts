@@ -8,7 +8,9 @@ const FPS = 25;
 /** Enough for flat drawing and a photo that hardly moves, and light enough to send on mobile data. */
 const DRAWN_BITS = 2_500_000;
 /** The 3D shop moves all the time and has finer detail. */
-const WORLD_BITS = 5_000_000;
+const WORLD_BITS = 3_800_000;
+/** A phone that needs longer than this for one picture gets a smaller 3D shop inside the same video. */
+const SLOW_MS = 70;
 
 export type Video = { blob: Blob; name: string };
 
@@ -45,9 +47,16 @@ export async function makeVideo(film: Film, fonts: Fonts, world: World | null, o
   sound.close();
 
   const frames = Math.ceil(film.duration * FPS);
+  let spent = 0;
   for (let i = 0; i < frames; i++) {
+    const began = performance.now();
     drawFilm(ctx, film, i / FPS, fonts, stage);
     await picture.add(i / FPS, 1 / FPS);
+    spent += performance.now() - began;
+    if (stage && (i === 9 || i === 19)) {
+      if (spent / 10 > SLOW_MS) stage.size = { width: Math.round(stage.size.width * 0.7), height: Math.round(stage.size.height * 0.7) };
+      spent = 0;
+    }
     if (i % 5 === 0) {
       onProgress(i / frames);
       // Lets the page repaint its progress.

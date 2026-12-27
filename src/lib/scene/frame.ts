@@ -265,6 +265,6 @@ export function drawFilm(ctx: Ctx, film: Film, time: number, fonts: Fonts, stage
   const shown = captions(segment.words);
   const caption = shown.find((c) => within >= c.start && within < c.end) ?? shown.at(-1);
   if (!caption) return;
-  const below = drawCaption(ctx, caption, within, segment.by, fonts, under + (customerTalks ? 130 : 230));
+  const below = drawCaption(ctx, caption, within, segment.by, fonts, under + (stage && !film.photo ? 72 : customerTalks ? 130 : 230));
   if (segment.second?.length) drawSecond(ctx, segment.second, within, fonts, below + 18);
 }

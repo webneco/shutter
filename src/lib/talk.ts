@@ -1,9 +1,10 @@
 import type { Item } from "./card";
+import { GREETINGS } from "./greeting";
 import { DUB_RATE, cutLines, joinLines } from "./dub";
 import type { Language } from "./languages";
 import type { Spoken } from "./scene/timeline";
 import type { Problem } from "./server/http";
-import { openSound, toWav } from "./sound";
+import { cutOut, level, openSound, toWav } from "./sound";
 import type { Coach, DubLook, Post, Subtitles, TalkAnswered, TalkStarted, Who } from "./types";
 
 export class TalkError extends Error {
@@ -36,6 +37,15 @@ export const callCustomer = (sells: string, price: string, language: Language, w
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ sells, price: price || undefined, language, who, doubt: doubt || undefined }),
   });
+
+/** Her spoken namaste, the same for every shop. */
+export async function sheGreets(language: Language) {
+  const response = await fetch(`/api/greet/${language}`);
+  if (!response.ok) throw new TalkError("broken");
+  const { samples } = cutOut(await openSound(await response.blob()));
+  if (samples.length === 0) throw new TalkError("broken");
+  return { text: GREETINGS[language], samples: level(samples) };
+}
 
 export function sendAnswer(state: string, audio: Blob) {
   const form = new FormData();
