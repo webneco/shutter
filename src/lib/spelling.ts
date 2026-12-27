@@ -17,9 +17,13 @@ const YA = 0x2f;
 
 const wordsOf = (text: string) => text.normalize("NFC").replace(NOT_WRITTEN, "").match(INDIC_WORD) ?? [];
 
+/** Everyday Tamil joins its endings to English words so ("ஃபர்ம்ஆ"), which would look broken. */
+const TAMIL = /[\u0b80-\u0bff]/;
+
 /** True when a word holds letters that can't follow each other, such as a silenced consonant before a full vowel. */
 export function brokenLetters(text: string): boolean {
   return wordsOf(text).some((word) => {
+    if (TAMIL.test(word)) return false;
     const places = [...word].map(placeOf);
     return places.some((place, i) => {
       const before = places[i - 1];
