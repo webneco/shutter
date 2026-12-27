@@ -1080,7 +1080,7 @@ function Cowork({
               {plan.days.map((d) => (
                 <li key={d.day}>
                   <small>{dayLabel(d)}</small>
-                  {d.occasion && <small className={styles.occasion}>{d.occasion}</small>}
+                  {d.occasion && <small className={styles.occasion}>{t.weekFor(d.occasion)}</small>}
                   <p className={styles.dayDoubt}>{d.objection}</p>
                   <p className={styles.dayAngle}>
                     <b>{t.coworkAngle}:</b> {d.angle}

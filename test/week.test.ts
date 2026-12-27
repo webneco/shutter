@@ -8,7 +8,7 @@ import { readLines } from "../src/lib/week";
 const shop = { sells: "चांदी की पायल", price: "1200", language: "hi-IN" as const };
 const dates = weekDates(new Date("2026-12-27T04:00:00Z"));
 const doubts = ["काली तो नहीं पड़ेगी?", "असली चांदी है ना?", "घुंघरू टूट गया तो?", "इतना हल्का क्यों है?", "बिल मिलेगा क्या?", "बच्ची को चुभेगी तो नहीं?", "वापस लोगे क्या?"];
-const draft = { note: "ये हफ़्ता लोहड़ी के लिए है।", days: doubts.map((objection, i) => ({ objection, angle: "सीधा जवाब दो।", occasion: i > 4 ? "लोहड़ी" : "" })) };
+const draft = { note: "ये हफ़्ता लोहड़ी के लिए है।", days: doubts.map((objection, i) => ({ objection, angle: "सीधा जवाब दो।", occasion: i > 4 ? "लोहड़ी" : "", occasion_date: i > 4 ? "2027-01-13" : "" })) };
 
 const post = (body: unknown) => POST(new Request("http://localhost/api/week", { method: "POST", body: JSON.stringify(body) }));
 
@@ -58,6 +58,15 @@ describe("the week planner", () => {
   it("puts a date on each day, and shows a festival only after a search", () => {
     expect(readWeek(draft, shop, dates, true)?.days[6]).toEqual({ day: 7, date: "2027-01-02", objection: "वापस लोगे क्या?", angle: "सीधा जवाब दो।", occasion: "लोहड़ी" });
     expect(readWeek(draft, shop, dates, false)?.days[6]?.occasion).toBe("");
+  });
+
+  it("drops a festival that is over, far off or has no date, and tidies the question", () => {
+    const with6 = (occasion_date: string) => readWeek({ note: "ये हफ़्ता,,,", days: draft.days.map((d, i) => (i === 6 ? { ...d, objection: "वापस लोगे क्या।", occasion_date } : d)) }, shop, dates, true);
+    expect(with6("2026-12-25")?.days[6]?.occasion).toBe("");
+    expect(with6("2027-03-22")?.days[6]?.occasion).toBe("");
+    expect(with6("")?.days[6]?.occasion).toBe("");
+    expect(with6("2027-01-02")?.days[6]).toMatchObject({ occasion: "लोहड़ी", objection: "वापस लोगे क्या?" });
+    expect(with6("")?.note).toBe("ये हफ़्ता");
   });
 
   it("refuses a week with a repeated doubt, a missing day or the wrong script", () => {

@@ -50,7 +50,7 @@ The agent lives in code as an `AgentSpec` (`src/lib/server/planner.ts`): its ins
 
 - The page shows each step as it happens, because `/api/week` passes the agent's events on as lines of JSON.
 - The session's id goes to the phone signed, so only the phone that asked for a plan can change it.
-- A festival is shown only if the agent looked something up in that session, because a date from memory can be wrong.
+- A festival is shown on a day only if the agent looked it up in that session and it falls within three weeks of that day, because a date from memory can be wrong.
 
 ### Set up Cowork
 

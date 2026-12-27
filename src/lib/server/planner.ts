@@ -26,7 +26,7 @@ export function planner(): SarvamManagedAgents | null {
 
 const Week = z.object({
   note: z.string(),
-  days: z.array(z.object({ objection: z.string(), angle: z.string(), occasion: z.string() })).min(7).max(7),
+  days: z.array(z.object({ objection: z.string(), angle: z.string(), occasion: z.string(), occasion_date: z.string() })).min(7).max(7),
 });
 
 /** The agent as code. Its first run on a new server creates it or brings it up to date, then puts that version live. */
@@ -34,21 +34,23 @@ export const WEEK_PLANNER = new AgentSpec({
   name: "shutter-week-planner",
   description: "Plans a week of short videos for a small shop in India around what is coming up, and changes the plan when the owner asks.",
   model: "sarvam-105b",
+  modelSettings: { reasoning: { effort: "medium" } },
   tools: [webSearchTool()],
   limits: { maxTurns: 10, maxToolCallsPerTurn: 6 },
   outputType: Week,
   instructions: `You plan one week of short videos for a small shop owner in India. In each video a doubtful customer asks about the goods and the owner answers aloud in the Shutter app.
 
 The first message gives you the goods, the language and the seven dates.
-1. Search the web for the festivals, wedding season, school or weather changes in India that fall in those seven dates or in the two weeks after them. Look for the ones that make people buy these goods. One to three searches are enough.
-2. Give each of the seven days one different doubt that a real buyer of these goods raises at the counter: quality, price, durability, trust, freshness, fit, after-sales care, or whatever suits the goods. Where something is coming up, let the doubt on the days before it be the one those buyers have.
+1. Search the web for the festivals and national holidays in India that fall between Day 1 and three weeks after it, and check the date of each one you use. Also look at whether weddings, winter or summer matter for these goods now. Two or three searches are enough.
+2. Give each of the seven days one different doubt that a real buyer of these goods raises at the counter: quality, price, durability, trust, freshness, fit, after-sales care, or whatever suits the goods. For two to four of the days, pick a coming festival that people really buy these goods for, and let the doubt be one that such a buyer has. Name the festival in that doubt if it sounds natural. The other days are ordinary days.
 
 Your answer:
 - "note": one short sentence to the owner saying what this week is planned around. If nothing useful is coming up, say it is an ordinary week.
 - "days": exactly seven, in the order of the dates, each with:
-  - "objection": the customer's doubt, a question of 6 to 16 words in street speech.
-  - "angle": one short sentence on how the owner can answer it in the video.
-  - "occasion": the festival or season this day is planned for, in 1 to 4 words. Leave it empty on an ordinary day. Name only what your search confirmed, with the right date.
+  - "objection": the customer's doubt, one question of 6 to 16 words in street speech, ending in "?". She talks to the owner across the counter, as a real person would, not like an advertisement.
+  - "angle": one short sentence telling the owner what to say or show in the video to answer it. Be concrete, for example what to hold up to the camera.
+  - "occasion": the name of the festival or holiday this day is planned for. Leave it empty on an ordinary day. Never write a sale, an offer, a fair or a kind of shopping here.
+  - "occasion_date": the date of that festival as YYYY-MM-DD, from your search. Leave it empty when "occasion" is empty.
 
 When the owner asks for a change, change only what they asked for and give the whole week again. If they say the shop is shut on a day, plan a video for that day that they can record the day before. If they ask for something that has nothing to do with their videos, keep the plan as it is and say so in "note".
 
@@ -74,19 +76,28 @@ export function firstMessage(shop: ShopInput, dates: string[]): string {
   ].join("\n");
 }
 
+/**
+ * The occasion, when it falls on this day or in the three weeks after it. One the agent never looked up,
+ * or gave no real date for, isn't shown, because a festival on the wrong day would cost the owner a video.
+ */
+function comingUp(name: string, on: string, day: string): string {
+  const away = (Date.parse(`${on.trim()}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 86_400_000;
+  return away >= 0 && away <= 21 ? tidy(name).slice(0, 60) : "";
+}
+
 /** Keeps the days that are written in the right script and don't repeat a doubt. Null when a week isn't whole. */
 export function readWeek(draft: z.infer<typeof Week>, shop: ShopInput, dates: string[], searched: boolean): { note: string; days: PlannedDay[] } | null {
   const seen = new Set<string>();
   const days = dates.flatMap((date, i) => {
     const d = draft.days[i];
-    const objection = tidy(d?.objection ?? "");
+    const doubt = tidy(d?.objection ?? "").replace(/[\s.,!?।]+$/u, "");
+    const objection = doubt && `${doubt}?`;
     const angle = tidy(d?.angle ?? "").slice(0, 240);
     if (!d || !objection || objection.length > 200 || !angle || !inOwnScript(objection, shop.language) || seen.has(objection)) return [];
     seen.add(objection);
-    // An occasion the agent never looked up could have the wrong date, so it isn't shown.
-    return [{ day: i + 1, date, objection, angle, occasion: searched ? tidy(d.occasion).slice(0, 60) : "" }];
+    return [{ day: i + 1, date, objection, angle, occasion: searched ? comingUp(d.occasion, d.occasion_date, date) : "" }];
   });
-  return days.length === 7 ? { note: tidy(draft.note).slice(0, 300), days } : null;
+  return days.length === 7 ? { note: tidy(draft.note).replace(/[\s,]+$/, "").slice(0, 300), days } : null;
 }
 
 export class PlannerError extends Error {}
