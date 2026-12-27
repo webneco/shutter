@@ -49,6 +49,8 @@ flowchart LR
   answer --> video["The video<br/>built on the phone"]
   video --> hooks["Openings, and<br/>tomorrow's doubts<br/><b>Token Factory</b>"]
   video --> reach["More languages<br/><b>Mayura</b><br/><b>Content Studio</b>"]
+  video ~~~ room[" "]
+  style room fill:none,stroke:none
 ```
 
 | Sarvam product | Its part | Where |
