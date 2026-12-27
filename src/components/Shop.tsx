@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Item } from "@/lib/card";
 import { startLiveCall, type LiveCall, type Said } from "@/lib/call";
 import { checkCoworkConnector, type ListedTool } from "@/lib/cowork-check";
+import { dayOf, loadKept, mark, saveKept, type Kept } from "@/lib/days";
 import { MAX_CHANGE, askPlanner, plannerReady, type PlannedDay, type PlanStep } from "@/lib/week";
 import { LANGUAGES, languageOf, type Language } from "@/lib/languages";
 import { readPrefill, SHUTTER_URL } from "@/lib/link";
@@ -21,6 +22,7 @@ import { TalkError, askForCoach, askForPost, askForSubtitles, callCustomer, dub,
 import { MAX_TYPED, readTyped } from "@/lib/typed";
 import type { Coach, CustomerLine, HookStyle, Post, TalkAnswered, Voice, Who } from "@/lib/types";
 import { PROBLEMS, WORDS, type Tongue } from "@/lib/words";
+import { Days } from "./Days";
 import { Icon } from "./Icon";
 import styles from "./Shop.module.css";
 
@@ -118,6 +120,8 @@ export function Shop() {
   const [callSaid, setCallSaid] = useState<Said[]>([]);
   const call = useRef<LiveCall | null>(null);
   const [video, setVideo] = useState<(Video & { url: string }) | null>(null);
+  /** The days the owner posted. Null until the page has looked in this browser. */
+  const [kept, setKept] = useState<Kept | null>(null);
   const [copied, setCopied] = useState(false);
 
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -172,6 +176,12 @@ export function Shop() {
       if (!found) setTyping(true);
     });
   }, []);
+
+  useEffect(() => setKept(loadKept()), []);
+  function keep(days: Kept) {
+    setKept(days);
+    saveKept(days);
+  }
 
   // A link from a Cowork reminder opens the shop with the goods, the price and the language filled in.
   useEffect(() => {
@@ -671,6 +681,8 @@ export function Shop() {
     const file = new File([video.blob], video.name, { type: video.blob.type });
     try {
       await navigator.share({ files: [file], text: words?.caption });
+      // The sample isn't the owner's own post.
+      if (kept && sample !== "on") keep(mark(kept, dayOf(new Date()), true));
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "AbortError")) say("broken");
     }
@@ -984,6 +996,7 @@ export function Shop() {
               <small>{t.sampleWhy}</small>
             </button>
             <p role="alert" className={styles.problem}>{problem}</p>
+            {kept && <Days kept={kept} onChange={keep} tongue={tongue} />}
             <div className={styles.tiles}>
               <label className={styles.tile} aria-busy={reading}>
                 <Icon name="camera" />
@@ -1133,6 +1146,7 @@ export function Shop() {
             </button>
           )}
           <p role="alert" className={styles.problem}>{problem}</p>
+          {video && kept && sample !== "on" && <Days kept={kept} onChange={keep} tongue={tongue} ask />}
           </div>
 
           {(coaching || advice) && (
