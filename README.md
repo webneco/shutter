@@ -40,15 +40,15 @@ It works in 11 languages: Hindi, Marathi, English, Gujarati, Tamil, Telugu, Kann
 ## How it works
 
 ```mermaid
-flowchart TD
-  plan["The week ahead<br/><b>Cowork</b> and its Managed Agents"] --> goods
-  goods["What the shop sells<br/><b>Dictate</b> hears it, <b>Document AI</b> reads the rate card"] --> doubt
-  doubt["The customer's line<br/><b>Sarvam 105B</b> writes several, <b>Sarvam Prism</b> picks one, <b>Bulbul</b> acts it"] --> answer
-  answer["The owner's answer<br/><b>Saaras</b> writes it down and times each word"] -- "she doubts it again" --> doubt
-  call["A live call<br/><b>Voice Agents</b>"] -- "a doubt she raised" --> doubt
-  answer -- "after two answers" --> video["The video<br/>built on the owner's phone"]
-  video --> hooks["Three openings and tomorrow's doubts<br/><b>Token Factory</b>"]
-  video --> reach["More languages<br/><b>Mayura</b> for captions, <b>Content Studio</b> for the dub"]
+flowchart LR
+  plan["The week ahead<br/><b>Cowork</b>"] --> doubt
+  goods["The goods and price<br/><b>Dictate</b><br/><b>Document AI</b>"] --> doubt
+  call["A live call<br/><b>Voice Agents</b>"] --> doubt
+  doubt["She doubts<br/><b>Sarvam 105B</b> writes<br/><b>Sarvam Prism</b> picks<br/><b>Bulbul</b> speaks"] --> answer
+  answer["The owner answers<br/><b>Saaras</b> writes it down"] -- "again" --> doubt
+  answer --> video["The video<br/>built on the phone"]
+  video --> hooks["Openings, and<br/>tomorrow's doubts<br/><b>Token Factory</b>"]
+  video --> reach["More languages<br/><b>Mayura</b><br/><b>Content Studio</b>"]
 ```
 
 | Sarvam product | Its part | Where |
