@@ -19,7 +19,7 @@ export class Pace {
   /** Notes one frame. True when this phone can't keep up even at the lowest setting. */
   tooSlow(seconds: number): boolean {
     // A tab that was in the background comes back with one huge gap.
-    if (seconds >= 0.1) return false;
+    if (seconds > 0.6) return false;
     this.times.push(seconds);
     if (this.times.length < WINDOW) return false;
     const middle = [...this.times].sort((a, b) => a - b)[WINDOW >> 1]!;

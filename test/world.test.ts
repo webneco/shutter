@@ -80,5 +80,8 @@ describe("keeping a slow phone smooth", () => {
     // Slow but steady at the smallest size is still better than the drawing.
     expect(run(pace, 1 / 20, 600)).toBe(false);
     expect(run(new Pace(), 0.09, 600)).toBe(true);
+    expect(run(new Pace(), 0.25, 600)).toBe(true);
+    // Coming back to the tab is not slowness.
+    expect(run(new Pace(), 30, 600)).toBe(false);
   });
 });

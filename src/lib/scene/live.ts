@@ -109,7 +109,12 @@ export class LiveShop {
   useWorld(world: World) {
     this.world = world;
     this.player = new FilmPlayer(world);
-    if (this.home) this.ready();
+    if (this.home) return this.ready();
+    // It loaded in the middle of a talk: she is where the drawn customer was.
+    if (this.away < 0.5) {
+      this.walk = ARRIVE_SECONDS;
+      this.shot = SHOTS.hear;
+    }
   }
 
   /** Before the talk: today's customer waits across the street, behind a shutter that is nearly up. */
@@ -124,6 +129,7 @@ export class LiveShop {
   private leaveWorld() {
     this.world = this.player = null;
     if (this.home) this.ready();
+    this.arrive();
   }
 
   /** What the video should be made with, so it looks the way the page did. */
@@ -265,9 +271,10 @@ export class LiveShop {
     // Behind the form the shop is only scenery, so half the pictures will do, and none once it has scrolled away.
     const idle = this.world && this.home && !this.film;
     if (idle && (++this.skipped % (this.pace.easy ? 2 : 4) || (this.low && window.scrollY > window.innerHeight * 0.6))) return;
-    const step = Math.min(0.1, (now - this.last) / 1000);
+    const took = (now - this.last) / 1000;
+    const step = Math.min(0.1, took);
     this.last = now;
-    if (this.world && !idle && this.pace.tooSlow(step)) this.leaveWorld();
+    if (this.world && !idle && this.pace.tooSlow(took)) this.leaveWorld();
     if (this.world) this.world.casting = this.pace.shadows;
     this.draw(now / 1000, step);
   };
