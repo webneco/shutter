@@ -19,6 +19,8 @@ Yet the owner does the hard part all day: answering doubtful customers. Shutter 
 - **This week:** an agent plans seven videos around the festivals, wedding season and weather ahead, and Cowork can send each morning's doubt.
 - **All year:** the owner promises 3, 5 or 7 days a week, and a row of seven small shutters shows which days they posted. Sharing a video raises the day's shutter.
 
+<img src="docs/promise.webp" width="448" alt="My New Year promise, post 3 days a week. Seven small shutters from Monday to Sunday; Monday's is up and lit, and the line under them says 1 of 3 this week">
+
 ## What is new
 
 Video tools for shops tend to hand the owner an empty script box, or write the script and read it out themselves. Shutter turns that round. The AI is the customer, and the owner is the one who knows.
