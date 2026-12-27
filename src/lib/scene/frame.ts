@@ -1,5 +1,6 @@
 import type { Who, Word } from "../types";
 import { CUSTOMER_BOX, drawCustomer, type Pose } from "./customer";
+import type { FilmPlayer } from "../world/play";
 import { captions, evenRows, loudAt, momentAt, type Caption, type Film } from "./timeline";
 
 export const FRAME = { width: 1080, height: 1920 };
@@ -220,28 +221,43 @@ function drawVoice(ctx: Ctx, loud: Float32Array, within: number, show: number) {
 
 const ease = (x: number) => x * x * (3 - 2 * x);
 
-/** One frame of the finished video. */
-export function drawFilm(ctx: Ctx, film: Film, time: number, fonts: Fonts) {
-  if (film.photo) drawPhoto(ctx, film.photo, time);
-  else drawShelves(ctx, FRAME.width, FRAME.height);
+/** A little shade behind the sign and the captions, so they read against the bright street. */
+export function shadeTop(ctx: Ctx, width: number, height = 900) {
+  const shade = ctx.createLinearGradient(0, 0, 0, height);
+  shade.addColorStop(0, "rgba(24, 8, 2, 0.5)");
+  shade.addColorStop(1, "rgba(24, 8, 2, 0)");
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, width, height);
+}
 
+/** The 3D shop, when this phone can show it, and how long since the last frame. */
+export type Stage = { player: FilmPlayer; dt: number; size: { width: number; height: number }; still?: boolean };
+
+/** One frame of the finished video. */
+export function drawFilm(ctx: Ctx, film: Film, time: number, fonts: Fonts, stage?: Stage) {
   const { segment, within, speaking } = momentAt(film.segments, time);
   const customerTalks = segment.by === "customer";
-  const turn = ease(Math.min(1, within / 0.3));
-  const first = segment === film.segments[0];
-  const lean = customerTalks ? (first ? 1 : turn) : 1 - turn;
-  placeCustomer(
-    ctx,
-    film.who,
-    {
-      mood: customerTalks ? segment.mood : "listening",
-      mouth: customerTalks && speaking ? loudAt(segment.loud, within) : 0,
-      time,
-    },
-    lean,
-  );
-
-  if (!film.photo && !customerTalks) drawVoice(ctx, segment.loud, within, turn);
+  if (film.photo) drawPhoto(ctx, film.photo, time);
+  if (stage) {
+    ctx.drawImage(stage.player.draw(film, time, stage.dt, stage.size, stage.still), 0, 0, FRAME.width, FRAME.height);
+    if (!film.photo) shadeTop(ctx, FRAME.width);
+  } else {
+    if (!film.photo) drawShelves(ctx, FRAME.width, FRAME.height);
+    const turn = ease(Math.min(1, within / 0.3));
+    const first = segment === film.segments[0];
+    const lean = customerTalks ? (first ? 1 : turn) : 1 - turn;
+    placeCustomer(
+      ctx,
+      film.who,
+      {
+        mood: customerTalks ? segment.mood : "listening",
+        mouth: customerTalks && speaking ? loudAt(segment.loud, within) : 0,
+        time,
+      },
+      lean,
+    );
+    if (!film.photo && !customerTalks) drawVoice(ctx, segment.loud, within, turn);
+  }
 
   const under = drawSign(ctx, film.hook || film.shop || film.sells, fonts);
   drawTag(ctx, [film.shop, film.label].filter(Boolean).join("  |  "), fonts, under);

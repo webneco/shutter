@@ -13,6 +13,7 @@ import { Mic, MicError, MAX_ANSWER_SECONDS, audioContext, openAnswer, openLine, 
 import type { Video } from "@/lib/scene/export";
 import type { Fonts } from "@/lib/scene/frame";
 import { LiveShop } from "@/lib/scene/live";
+import { openWorld } from "@/lib/world/open";
 import { RATE, guessWords, layOut, timeWords, type Film, type Spoken } from "@/lib/scene/timeline";
 import { TalkError, askForCoach, askForPost, askForSubtitles, callCustomer, dub, liveCallReady, readCard, sayGoods, sendAnswer } from "@/lib/talk";
 import type { Coach, CustomerLine, HookStyle, Post, Who } from "@/lib/types";
@@ -109,6 +110,8 @@ export function Shop() {
   const before = useRef("");
   /** Changes when the shop closes, so late replies from the old talk are dropped. */
   const visit = useRef(0);
+  const phaseNow = useRef<Phase>("shut");
+  phaseNow.current = phase;
   const finish = useRef<() => void>(() => {});
   const finishSay = useRef<() => void>(() => {});
 
@@ -121,6 +124,9 @@ export function Shop() {
   useEffect(() => {
     document.documentElement.lang = tongue;
   }, [tongue]);
+  useEffect(() => {
+    live.current?.chat(phase === "call" && callStage === "speaking");
+  }, [phase, callStage]);
 
   // A link from a Cowork reminder opens the shop with the goods, the price and the language filled in.
   useEffect(() => {
@@ -142,12 +148,19 @@ export function Shop() {
     void liveCallReady().then(setLiveReady);
     shop.onFilmEnd = () => setPlaying(false);
     if (wide()) shop.peek(WHO);
+    let here = true;
+    void openWorld().then((opened) => {
+      if (!opened || !here) return;
+      shop.useWorld(opened);
+      if (wide() && phaseNow.current === "shut") shop.peek(WHO);
+    });
     const fit = new ResizeObserver(([entry]) => {
       const { width, height } = entry!.contentRect;
       if (width && height) shop.resize(width, height);
     });
     fit.observe(el.parentElement!);
     return () => {
+      here = false;
       fit.disconnect();
       shop.destroy();
       mic.current?.release();
@@ -270,10 +283,10 @@ export function Shop() {
       await loadFonts(fonts.current!, line.text);
       if (mine !== visit.current) return;
       state.current = started.state;
+      await shop.enter(started.who);
+      if (mine !== visit.current) return;
       setLines([line]);
-      shop.enter(started.who);
       setPhase("asking");
-      await new Promise((r) => setTimeout(r, calm() ? 0 : 450));
       if (mine !== visit.current) return;
       await shop.say(line.words, line.mood, line.samples);
       if (mine === visit.current) setPhase((p) => (p === "asking" ? "turn" : p));
@@ -502,13 +515,15 @@ export function Shop() {
     const mine = visit.current;
     try {
       const { makeVideo } = await import("@/lib/scene/export");
-      const made = await makeVideo(film(), fonts.current!, setProgress);
+      live.current!.busy = true;
+      const made = await makeVideo(film(), fonts.current!, live.current!.stage, setProgress);
       if (mine !== visit.current) return;
       setVideo({ ...made, url: URL.createObjectURL(made.blob) });
     } catch (error) {
       console.error(error);
       say("video");
     } finally {
+      live.current!.busy = false;
       setProgress(null);
     }
   }
@@ -544,7 +559,7 @@ export function Shop() {
     shop.sign = what;
     void loadFonts(fonts.current!, what);
     shop.raise();
-    shop.enter(WHO);
+    void shop.enter(WHO);
     try {
       const started = await startLiveCall(what, price, language, {
         onSaid: (said) => {

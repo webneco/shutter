@@ -1,10 +1,14 @@
-import { drawFilm, FRAME, type Fonts } from "./frame";
+import { drawFilm, FRAME, type Fonts, type Stage } from "./frame";
 import { mix, RATE, type Film } from "./timeline";
 import { audioContext, toBuffer } from "../sound";
+import { FilmPlayer } from "../world/play";
+import type { World } from "../world/world";
 
 const FPS = 25;
 /** Enough for flat drawing and a photo that hardly moves, and light enough to send on mobile data. */
-const PICTURE_BITS = 2_500_000;
+const DRAWN_BITS = 2_500_000;
+/** The 3D shop moves all the time and has finer detail. */
+const WORLD_BITS = 5_000_000;
 
 export type Video = { blob: Blob; name: string };
 
@@ -13,25 +17,26 @@ export type Video = { blob: Blob; name: string };
  * Uses the phone's own H.264 encoder. AAC comes from the phone too, or from a small built-in
  * encoder where the browser has none.
  */
-export async function makeVideo(film: Film, fonts: Fonts, onProgress: (done: number) => void): Promise<Video> {
+export async function makeVideo(film: Film, fonts: Fonts, world: World | null, onProgress: (done: number) => void): Promise<Video> {
   const media = await import("mediabunny");
   const audio = toBuffer(mix(film.segments, film.duration));
   let size = FRAME;
-  if (typeof VideoEncoder === "undefined") return recordLive(film, fonts, audio, onProgress);
+  if (typeof VideoEncoder === "undefined") return recordLive(film, fonts, world, audio, onProgress);
   if (!(await media.canEncodeVideo("avc", FRAME))) {
     size = { width: 720, height: 1280 };
-    if (!(await media.canEncodeVideo("avc", size))) return recordLive(film, fonts, audio, onProgress);
+    if (!(await media.canEncodeVideo("avc", size))) return recordLive(film, fonts, world, audio, onProgress);
   }
   if (!(await media.canEncodeAudio("aac", { numberOfChannels: 1, sampleRate: RATE }))) {
     (await import("@mediabunny/aac-encoder")).registerAacEncoder();
   }
 
   const { canvas, ctx } = makeCanvas(size);
+  const stage: Stage | undefined = world ? { player: new FilmPlayer(world), dt: 1 / FPS, size } : undefined;
   const output = new media.Output({
     format: new media.Mp4OutputFormat({ fastStart: "in-memory" }),
     target: new media.BufferTarget(),
   });
-  const picture = new media.CanvasSource(canvas, { codec: "avc", quality: new media.Quality({ bitrate: PICTURE_BITS }) });
+  const picture = new media.CanvasSource(canvas, { codec: "avc", quality: new media.Quality({ bitrate: world ? WORLD_BITS : DRAWN_BITS }) });
   const sound = new media.AudioBufferSource({ codec: "aac", quality: media.QUALITY_HIGH });
   output.addVideoTrack(picture, { frameRate: FPS });
   output.addAudioTrack(sound);
@@ -41,7 +46,7 @@ export async function makeVideo(film: Film, fonts: Fonts, onProgress: (done: num
 
   const frames = Math.ceil(film.duration * FPS);
   for (let i = 0; i < frames; i++) {
-    drawFilm(ctx, film, i / FPS, fonts);
+    drawFilm(ctx, film, i / FPS, fonts, stage);
     await picture.add(i / FPS, 1 / FPS);
     if (i % 5 === 0) {
       onProgress(i / frames);
@@ -68,10 +73,13 @@ function makeCanvas(size: { width: number; height: number }) {
 async function recordLive(
   film: Film,
   fonts: Fonts,
+  world: World | null,
   audio: AudioBuffer,
   onProgress: (done: number) => void,
 ): Promise<Video> {
-  const { canvas, ctx } = makeCanvas({ width: 720, height: 1280 });
+  const size = { width: 720, height: 1280 };
+  const { canvas, ctx } = makeCanvas(size);
+  const stage: Stage | undefined = world ? { player: new FilmPlayer(world), dt: 1 / FPS, size } : undefined;
   const context = audioContext();
   const into = context.createMediaStreamDestination();
   const source = context.createBufferSource();
@@ -79,20 +87,23 @@ async function recordLive(
   source.connect(into);
   const stream = new MediaStream([...canvas.captureStream(FPS).getTracks(), ...into.stream.getTracks()]);
   const type = ["video/mp4", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t));
-  const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: PICTURE_BITS });
+  const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: world ? WORLD_BITS : DRAWN_BITS });
   const parts: Blob[] = [];
   recorder.ondataavailable = (e) => parts.push(e.data);
   const done = new Promise<void>((resolve) => (recorder.onstop = () => resolve()));
-  drawFilm(ctx, film, 0, fonts);
+  drawFilm(ctx, film, 0, fonts, stage);
   recorder.start();
   source.start();
   const began = context.currentTime;
   await new Promise<void>((resolve) => {
+    let last = 0;
     const tick = () => {
       const time = context.currentTime - began;
+      if (stage) stage.dt = Math.min(0.1, time - last);
+      last = time;
       onProgress(Math.min(1, time / film.duration));
       if (time >= film.duration) return resolve();
-      drawFilm(ctx, film, time, fonts);
+      drawFilm(ctx, film, time, fonts, stage);
       requestAnimationFrame(tick);
     };
     tick();

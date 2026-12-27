@@ -1,8 +1,13 @@
 import type { Mood, Who, Word } from "../types";
 import { audioContext, toBuffer } from "../sound";
-import { drawCaption, drawFilm, drawShelves, drawShutter, drawSign, FRAME, placeCustomer, type Fonts } from "./frame";
+import { drawCaption, drawFilm, drawShelves, drawShutter, drawSign, FRAME, placeCustomer, shadeTop, type Fonts } from "./frame";
 import { captions, loudAt, loudness, mix, type Film } from "./timeline";
 import type { Pose } from "./customer";
+import { Actor, ARRIVE_SECONDS, WALK_SECONDS, type Mind } from "../world/actor";
+import { LIPS, lipsAt } from "../world/lips";
+import { Pace } from "../world/pace";
+import { FilmPlayer, QUIET } from "../world/play";
+import { mixShots, SHOTS, type Shot, type World } from "../world/world";
 
 type Line = { words: Word[]; mood: Mood; loud: Float32Array; began: number; seconds: number };
 
@@ -43,6 +48,20 @@ export class LiveShop {
   private source: AudioBufferSourceNode | null = null;
   private film: { film: Film; at: number; began: number | null } | null = null;
   sign = "";
+  private world: World | null = null;
+  private actor = new Actor();
+  private player: FilmPlayer | null = null;
+  private pace = new Pace();
+  private shot: Shot = SHOTS.back;
+  /** Seconds since she set off from the far side of the street. Null while she is away. */
+  private walk: number | null = null;
+  private peeking = false;
+  private arrivals: (() => void)[] = [];
+  private voice = 0;
+  private chatting = false;
+  private skipped = 0;
+  /** The video is being made on the same 3D shop, so the page leaves it alone. */
+  busy = false;
   /** Loudness of the owner's microphone, so the customer nods along. */
   hearing: () => number = () => 0;
   onFilmEnd: () => void = () => {};
@@ -68,9 +87,23 @@ export class LiveShop {
     this.height = (FRAME.width * height) / width;
   }
 
+  /** Swaps the drawn shop for the 3D one. */
+  useWorld(world: World) {
+    this.world = world;
+    this.player = new FilmPlayer(world);
+  }
+
+  /** What the video should be made with, so it looks the way the page did. */
+  get stage() {
+    return this.world;
+  }
+
   raise() {
     this.shutterGoal = 0;
     this.awayGoal = 1;
+    this.peeking = false;
+    this.walk = null;
+    this.rest = "listening";
   }
 
   /** Shutter half up and a customer already bending to look in. For wide screens, where there's room. */
@@ -79,7 +112,8 @@ export class LiveShop {
     this.away = 0;
     this.awayGoal = 0;
     this.rest = "listening";
-    this.shutterGoal = 0.68;
+    this.shutterGoal = this.world ? 0.36 : 0.68;
+    this.peeking = true;
   }
 
   drop() {
@@ -89,12 +123,31 @@ export class LiveShop {
     this.sign = "";
     this.shutterGoal = 1;
     this.awayGoal = 1;
+    this.peeking = false;
+    this.chatting = false;
+    this.walk = null;
+    this.busy = false;
+    this.arrive();
   }
 
-  enter(who: Who) {
+  /** The customer comes in. Resolves when she stands at the counter and has said namaste. */
+  enter(who: Who): Promise<void> {
     this.who = who;
-    this.away = 1;
+    if (this.awayGoal === 1) this.away = 1;
     this.awayGoal = 0;
+    if (!this.world) return new Promise((resolve) => setTimeout(resolve, this.still ? 0 : 450));
+    if (this.still) this.walk = ARRIVE_SECONDS;
+    if (this.walk !== null && this.walk >= ARRIVE_SECONDS) return Promise.resolve();
+    return new Promise((resolve) => this.arrivals.push(resolve));
+  }
+
+  private arrive() {
+    for (const done of this.arrivals.splice(0)) done();
+  }
+
+  /** In a live call her words come from elsewhere, so her lips only follow whether she talks. */
+  chat(speaking: boolean) {
+    this.chatting = speaking;
   }
 
   wait(mood: "listening" | "thinking") {
@@ -124,6 +177,7 @@ export class LiveShop {
   }
 
   showFilm(film: Film) {
+    this.chatting = false;
     const at = this.film?.at ?? 0;
     const playing = this.film?.began != null;
     this.film = { film, at: Math.min(at, film.duration), began: this.film?.began ?? null };
@@ -152,10 +206,16 @@ export class LiveShop {
   }
 
   private tick = (now: number) => {
-    const step = Math.min(0.05, (now - this.last) / 1000);
-    this.last = now;
-    this.draw(now / 1000, step);
     this.raf = requestAnimationFrame(this.tick);
+    if (this.busy) return void (this.last = now);
+    // Behind the form the closed shop hardly moves, so it is drawn a few times a second.
+    const idle = this.world && !this.film && this.shutter === this.shutterGoal && this.shutterGoal === 1;
+    if (idle && ++this.skipped % 5) return;
+    const step = Math.min(0.1, (now - this.last) / 1000);
+    this.last = now;
+    if (this.world && !idle && this.pace.tooSlow(step)) this.world = this.player = null;
+    if (this.world) this.world.shadowsOn = this.pace.shadows;
+    this.draw(now / 1000, step);
   };
 
   private draw(time: number, step: number) {
@@ -169,9 +229,12 @@ export class LiveShop {
       // Rounding can leave the box a hair taller than 9 by 16.
       const cover = Math.max(1, this.height / FRAME.height);
       ctx.scale(cover, cover);
-      drawFilm(ctx, film, began === null ? at : audioContext().currentTime - began, this.fonts);
+      const { player } = this;
+      const size = this.pace.fit(this.canvas.width, Math.round((this.canvas.width * FRAME.height) / FRAME.width));
+      drawFilm(ctx, film, began === null ? at : audioContext().currentTime - began, this.fonts, player ? { player, dt: step, size, still: began === null } : undefined);
       return;
     }
+    if (this.world) return this.drawWorld(ctx, this.world, time, step);
 
     this.shutter = this.still
       ? this.shutterGoal
@@ -197,6 +260,61 @@ export class LiveShop {
     }
   }
 
+  /** The shop as the owner sees it from behind the counter. */
+  private drawWorld(ctx: CanvasRenderingContext2D, world: World, time: number, step: number) {
+    const gap = this.shutterGoal - this.shutter;
+    this.shutter = this.still ? this.shutterGoal : this.shutter + Math.sign(gap) * Math.min(Math.abs(gap), step / 1.5);
+    const open = 1 - this.shutter;
+
+    // She sets off as soon as there is something to see.
+    if (this.peeking) this.walk = ARRIVE_SECONDS;
+    else if (this.shutterGoal === 0 && open > 0.5) this.walk = (this.walk ?? 0) + step;
+    if (this.walk !== null && this.walk >= ARRIVE_SECONDS) this.arrive();
+
+    const within = this.line ? audioContext().currentTime - this.line.began : Infinity;
+    const talking = !!this.line && within < this.line.seconds;
+    const heard = Math.min(1, this.hearing() * 1.5);
+    this.voice += (heard - this.voice) * (1 - Math.exp(-step * (heard > this.voice ? 26 : 9)));
+
+    const there = this.walk === null || this.walk >= WALK_SECONDS;
+    const goal = this.peeking || (this.shutterGoal === 0 && !there) ? SHOTS.wide : this.shutterGoal === 1 ? SHOTS.back : talking || this.chatting ? SHOTS.talk : SHOTS.hear;
+    // The camera glides like a held breath: slower into a close look, quicker out of the dark.
+    this.shot = this.still ? goal : mixShots(this.shot, goal, 1 - Math.exp(-step * (goal === SHOTS.wide ? 1.7 : 2.1)));
+
+    const mind: Mind = { ...QUIET, mood: this.rest, hearing: this.voice, walking: this.walk !== null && this.walk < ARRIVE_SECONDS ? this.walk : null };
+    if (talking) {
+      const { mood, words, loud } = this.line!;
+      Object.assign(mind, { mood, speaking: true, within, lips: lipsAt(words, loud, within), loud: loudAt(loud, within) });
+    } else if (this.chatting) Object.assign(mind, babble(time));
+    const body = this.actor.step(mind, step);
+    if (this.peeking) {
+      body.lean = 0.42;
+      body.roll += 0.2;
+      body.pitch -= 0.12;
+    }
+
+    const size = this.pace.fit(this.canvas.width, this.canvas.height);
+    const shown = world.draw({ ...size, shot: this.shot, open, voice: this.voice, time, empty: this.walk === null }, body, step);
+    ctx.drawImage(shown, 0, 0, FRAME.width, this.height);
+
+    // The page's own buttons sit on the near side of the counter.
+    const dark = ctx.createLinearGradient(0, this.height - 760, 0, this.height);
+    dark.addColorStop(0, "rgba(22, 7, 2, 0)");
+    dark.addColorStop(0.55, "rgba(22, 7, 2, 0.62)");
+    dark.addColorStop(1, "rgba(22, 7, 2, 0.88)");
+    ctx.fillStyle = dark;
+    ctx.fillRect(0, this.height - 760, FRAME.width, 760);
+    if (!this.line) return;
+    shadeTop(ctx, FRAME.width);
+    this.words(ctx, talking, within, this.sign ? drawSign(ctx, this.sign, this.fonts, 130) : 130);
+  }
+
+  /** Her line, word by word, and whole while the owner answers. */
+  private words(ctx: CanvasRenderingContext2D, talking: boolean, within: number, under: number) {
+    const caption = captions(this.line!.words).find((c) => within >= c.start && within < c.end);
+    drawCaption(ctx, talking && caption ? caption : { words: this.line!.words, start: 0, end: Infinity }, within, "customer", this.fonts, under + 70);
+  }
+
   private inside(ctx: CanvasRenderingContext2D, time: number, jump: number) {
     drawShelves(ctx, FRAME.width, this.height);
     const within = this.line ? audioContext().currentTime - this.line.began : Infinity;
@@ -219,11 +337,15 @@ export class LiveShop {
     );
     drawCounter(ctx, this.height);
     const under = this.sign ? drawSign(ctx, this.sign, this.fonts, 130) : 130;
-    if (this.line && this.away < 0.5) {
-      const shown = captions(this.line.words);
-      const caption = shown.find((c) => within >= c.start && within < c.end);
-      const all = { words: this.line.words, start: 0, end: Infinity };
-      drawCaption(ctx, talking && caption ? caption : all, within, "customer", this.fonts, under + 70);
-    }
+    if (this.line && this.away < 0.5) this.words(ctx, talking, within, under);
   }
+}
+
+/** Lips for a voice that can't be measured: syllables of uneven size, with pauses. */
+function babble(time: number): Partial<Mind> {
+  const wave = (speed: number, shift = 0) => Math.max(0, Math.sin(time * speed + shift));
+  const pause = Math.sin(time * 0.9) + Math.sin(time * 2.3 + 1) > -1.1 ? 1 : 0;
+  const loud = pause * (0.25 + 0.6 * wave(13) * (0.6 + 0.4 * wave(3.1, 1)));
+  const at = Math.floor(time * 4.3) % 5;
+  return { mood: "doubt", speaking: true, within: time % 60, loud, lips: LIPS.map((_, i) => loud * (i === [0, 1, 2, 0, 3][at] ? 1 : i === 0 ? 0.35 : 0)) };
 }
