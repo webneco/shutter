@@ -18,7 +18,7 @@ export const WORDS = {
     cardReading: "Reading the card",
     cardAgain: "Another rate card",
     cardPick: "Now tap an item above",
-    language: "Your customer speaks",
+    language: "She speaks",
     open: "Raise the shutter",
     noFace: "No face, no script, no editing. Sarvam writes down your answer, and the video is made on your phone.",
     today: "Today's customer for",
@@ -129,7 +129,7 @@ export const WORDS = {
   },
   hi: {
     sign: "शटर",
-    under: "आज की दुकानदारी, आज का वीडियो",
+    under: "दुकान का वीडियो",
     promise: "शक करने वाला ग्राहक आता है। आप वैसे ही जवाब दो जैसे रोज़ देते हो। Instagram और Status का वीडियो तैयार।",
     sells: "आप क्या बेचते हैं?",
     sellsHint: "जैसे चांदी की पायल",

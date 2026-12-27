@@ -752,13 +752,13 @@ export function Shop() {
       {phase === "shut" && (
         <section className={styles.intro}>
           <header className={styles.head}>
-            <button className={styles.tongue} lang={tongue === "en" ? "hi" : "en"} onClick={() => setTongue(tongue === "en" ? "hi" : "en")}>
-              {t.other}
-            </button>
             <h1 className={styles.sign}>
               <span lang="hi">{t.sign}</span>
               <small>{t.under}</small>
             </h1>
+            <button className={styles.tongue} lang={tongue === "en" ? "hi" : "en"} onClick={() => setTongue(tongue === "en" ? "hi" : "en")}>
+              {t.other}
+            </button>
           </header>
           <form
             className={styles.ask}
