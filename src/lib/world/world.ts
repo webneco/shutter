@@ -62,6 +62,8 @@ const PLATES: Record<"street" | "awning" | "frame" | "counter" | "inside", Plate
   counter: { from: EYE, half: 0.66, up: -0.14, down: 0.7175 },
   inside: { from: [0, 1.6, 3.4], half: 0.46, up: 0.69, down: 0.69 },
 };
+/** What throws a shadow worth seeing. The rest only costs time. */
+const CASTS = /^(face|hair|pallu|arms|blouse|gajra|gold|bangle|earring)/;
 /** The top of the counter, in metres. */
 const COUNTER = 1.02;
 /** The road lies a few steps below the shop, and the houses stand across it. */
@@ -110,6 +112,7 @@ export class World {
   private glow = new THREE.PointLight("#ffb45a", 0, 3, 1.6);
   private heard: number[] = [];
   private heardAt = -1;
+  private count = 0;
 
   private constructor(private renderer: THREE.WebGLRenderer) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -146,7 +149,7 @@ export class World {
       if (!(thing instanceof THREE.Mesh)) return;
       thing.material = looks[(thing.material as THREE.Material).name] ?? thing.material;
       thing.frustumCulled = false;
-      thing.castShadow = !["lash", "eye"].includes((thing.material as THREE.Material).name);
+      thing.castShadow = CASTS.test(thing.name);
       thing.receiveShadow = true;
       if (thing.morphTargetInfluences) this.morphs.push({ on: thing.morphTargetInfluences, names: thing.morphTargetDictionary ?? {} });
     });
@@ -408,9 +411,12 @@ export class World {
     await this.renderer.compileAsync(this.scene, this.camera);
   }
 
-  /** Shadows are the first thing a slow phone gives up. */
-  set shadowsOn(on: boolean) {
-    this.key.castShadow = on;
+  /** Shadows are the first thing a slow phone gives up: every second picture first, then for good. */
+  set casting(how: "each" | "half" | "none") {
+    this.key.castShadow = how !== "none";
+    const { shadowMap } = this.renderer;
+    shadowMap.autoUpdate = how === "each";
+    if (how === "half") shadowMap.needsUpdate = this.count++ % 2 === 0;
   }
 
   dispose() {

@@ -4,7 +4,7 @@
 
 [Try it live](https://shutter-dukaan.vercel.app) on a phone or a laptop. No login.
 
-![The Shutter home page: a red signboard, a box asking what you sell, and a doubtful customer looking in under a half-raised shutter](docs/shutter.jpg)
+![The Shutter home page: a box asking what you sell, and a 3D shop with today's customer waiting across the street under a half-raised shutter](docs/shutter.jpg)
 
 Small shop owners answer the same questions at the counter all day, yet many rarely post online. There's no time, and a script and a camera feel like work. In Shutter an AI customer does the asking. She speaks with real doubt, listens to the answer, and picks at the exact words the owner used. The two voices, live captions and a photo become a vertical video for Instagram and WhatsApp Status. No face, no script, no editing.
 
@@ -14,7 +14,7 @@ Built for the Sarvam Year-End Hackathon, December 2026. Track: Post More Online.
 
 ## How a talk works
 
-1. The owner types or simply says what they sell ("cotton kurti, four hundred fifty") and raises the shutter. Or they add a photo of their rate card and pick an item, and the customer argues over its real price.
+1. The owner types or simply says what they sell ("cotton kurti, four hundred fifty") and raises the shutter. Today's customer crosses the street, folds her hands and says namaste in her own language. Or they add a photo of their rate card and pick an item, and the customer argues over its real price.
 2. The customer asks the doubt that buyers of those goods really have.
 3. The owner answers aloud, as they would at the counter.
 4. The customer picks up the owner's own words and doubts them again. The page shows what it heard, so a word lost in a noisy shop can be said again before it reaches the video.
@@ -68,6 +68,16 @@ The closed drawer under the form on the page, **Plan your week with Cowork**, le
 | `generate_weekly_reel_plan` | Seven days, each with a different customer objection, an angle and the Shutter link |
 | `get_shutter_link` | The Shutter link, filled in with the goods, the price and the language |
 
+## The shop in 3D
+
+The owner stands behind the counter of a small Indian shop, the way a game would show it. It is drawn live in the browser with three.js, and the same scene goes into the saved MP4.
+
+- **She listens.** While the owner records, she leans in, nods when a word is stressed and tilts her head when they stop. The fairy lights over the counter carry the last second of their voice (`src/lib/world/actor.ts`, `world.ts`).
+- **Her lips follow the words, not just the loudness.** One small table covers nine Indian scripts and Latin, because those scripts share a layout in Unicode (`src/lib/world/lips.ts`).
+- **It suits the phone.** The shop's surroundings are pictures thrown back onto simple shapes, so only the customer is heavy. The page watches how long each picture takes and gives up size and shadows before smoothness (`src/lib/world/pace.ts`). Where there is no WebGL 2, very little memory or data saving is on, the hand-drawn shop takes over. `?3d=0` shows it anywhere.
+
+Where the pictures and shapes come from is in [`src/lib/world/shop/README.md`](src/lib/world/shop/README.md).
+
 ## How it stays honest
 
 - The model must name the words it doubts, and the server checks that the owner really said them (`src/lib/grounding.ts`).
@@ -86,14 +96,15 @@ npm run dev
 
 Without a key: `npm run mock:sarvam` in one terminal, then `SARVAM_API_KEY=test SARVAM_BASE_URL=http://localhost:4010 npm run dev` in another.
 
-`npm test` checks the quote check, the choice of her line, spoken goods, rate card prices, the signed talk, the translated lines, caption timing, cutting up a dub, sound clean-up in a loud room and the Cowork connector.
+`npm test` checks the quote check, the choice of her line, spoken goods, rate card prices, the signed talk, the translated lines, caption timing, cutting up a dub, sound clean-up in a loud room, the customer's movements and lips in 3D, and the Cowork connector.
 
 ## Where things are
 
 | Path | What it holds |
 | --- | --- |
 | `src/lib/server` | The customer's thinking, the Sarvam calls, the signed talk and the daily limit |
-| `src/lib/scene` | The drawn shop and customer, the captions and the MP4 export |
+| `src/lib/world` | The 3D shop and customer: her movements, her lips, the light and the speed control |
+| `src/lib/scene` | The page's scene, the captions, the MP4 export and the drawn shop for phones without 3D |
 | `src/lib/sound.ts` | The microphone and sound clean-up |
 | `src/components/Shop.tsx` | The page the owner uses |
 | `src/lib/call.ts` | The live call, through the Voice Agents browser SDK |

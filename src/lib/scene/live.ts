@@ -268,7 +268,7 @@ export class LiveShop {
     const step = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     if (this.world && !idle && this.pace.tooSlow(step)) this.leaveWorld();
-    if (this.world) this.world.shadowsOn = this.pace.shadows;
+    if (this.world) this.world.casting = this.pace.shadows;
     this.draw(now / 1000, step);
   };
 

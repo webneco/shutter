@@ -88,7 +88,7 @@ export function auntyLooks(pictures: Pictures): Record<string, THREE.Material> {
     teeth: patch(standard({ color: "#e8ddca", roughness: 0.25 }), {}),
     tongue: patch(standard({ color: "#a4443f", roughness: 0.4 }), { wrap: [0.3, 0, 0] }),
     lash: new THREE.MeshBasicMaterial({ color: "#0c0706", side: THREE.DoubleSide }),
-    eye: new THREE.MeshPhysicalMaterial({ map: colour("eye"), roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 0.9 }),
+    eye: new THREE.MeshPhysicalMaterial({ map: colour("eye"), roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.05, envMapIntensity: 0.45 }),
     hair: patch(
       standard({ map: colour("hair"), normalMap: pictures["hair-normal"], normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.54, envMapIntensity: 0.8, color: "#c4b3aa" }),
       { strands: true },

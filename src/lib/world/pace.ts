@@ -1,10 +1,10 @@
 /** Sizes and shadows a slow phone can do without, in the order it gives them up. */
 const STEPS = [
-  { scale: 1, shadows: true },
-  { scale: 0.8, shadows: true },
-  { scale: 0.66, shadows: false },
-  { scale: 0.5, shadows: false },
-];
+  { scale: 1, shadows: "each" },
+  { scale: 0.85, shadows: "half" },
+  { scale: 0.66, shadows: "half" },
+  { scale: 0.5, shadows: "none" },
+] as const;
 const WINDOW = 45;
 /** Fewer than about 26 pictures a second looks jerky. */
 const SLOW = 1 / 26;

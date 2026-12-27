@@ -33,6 +33,7 @@ export async function makeVideo(film: Film, fonts: Fonts, world: World | null, o
   }
 
   const { canvas, ctx } = makeCanvas(size);
+  if (world) world.casting = "each";
   const stage: Stage | undefined = world ? { player: new FilmPlayer(world), dt: 1 / FPS, size } : undefined;
   const output = new media.Output({
     format: new media.Mp4OutputFormat({ fastStart: "in-memory" }),
