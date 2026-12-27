@@ -347,7 +347,7 @@ export class World {
       this.roller.visible = open < 1;
       this.roller.position.set(0, 1.21875 + open * 2.4, 0.12);
       this.rays.visible = open > 0 && open < 1;
-      this.rays.material.uniforms.power!.value = Math.sin(Math.min(1, open * 1.15) * Math.PI) * 0.5;
+      this.rays.material.uniforms.power!.value = Math.sin(Math.min(1, open * 1.5) * Math.PI) * 0.5;
       this.lamp.material.color.setRGB(1, 0.93 + voice * 0.07, 0.8 + voice * 0.2);
       this.halo.scale.setScalar(0.5 + voice * 0.5);
       this.halo.material.uniforms.power!.value = 0.5 + voice * 0.4;
