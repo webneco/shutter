@@ -583,8 +583,6 @@
 
 /* Closed under the form: Cowork can remind the owner every morning. */
 .cowork {
-  /* A plan that opens above the reader's place shouldn't carry the page down past its first day. */
-  overflow-anchor: none;
   margin-top: 1.25rem;
   padding: 0.25rem 1.125rem;
   background: var(--paper);

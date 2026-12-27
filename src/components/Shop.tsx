@@ -989,6 +989,11 @@ function Cowork({
       .catch(() => undefined);
   }, []);
 
+  // The browser keeps its place by what is under the plan, so a new or changed week would open at its end.
+  useEffect(() => {
+    if (plan.state) week.current?.scrollIntoView({ behavior: calm() ? "auto" : "smooth" });
+  }, [plan.state]);
+
   function copy(what: "url" | "prompt", text: string) {
     navigator.clipboard
       .writeText(text)
@@ -1030,8 +1035,6 @@ function Cowork({
       setPlan({ ...plan, ...changed });
       setChange("");
       setChanging("idle");
-      // The box is under the seventh day, so show the changed week from its top.
-      week.current?.scrollIntoView({ behavior: calm() ? "auto" : "smooth" });
     } catch {
       setChanging("failed");
     }
