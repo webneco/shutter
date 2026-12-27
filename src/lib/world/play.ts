@@ -52,7 +52,7 @@ export class FilmPlayer {
     const view: View = { ...size, shot, open: 1, voice, time };
     if (film.photo) {
       view.alone = true;
-      view.shot = { ...shot, half: shot.half * 1.12, over: 0.36 };
+      view.shot = { ...shot, half: shot.half * 1.12, over: 0.52 };
       view.shift = [-0.2, 0.06];
     }
     return this.world.draw(view, body, fresh ? 0 : dt);
