@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { withinBudget } from "@/lib/server/budget";
-import { ANSWERS, doubtAgain, giveIn, readAloud } from "@/lib/server/customer";
+import { ANSWERS, doubtAgain, giveIn, inTalkLanguage, readAloud } from "@/lib/server/customer";
 import { fail, failFrom, missingKey, tooMany } from "@/lib/server/http";
 import { hear } from "@/lib/server/sarvam";
 import { open, seal } from "@/lib/server/state";
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
     if (!state || state.turns.length >= ANSWERS) return fail("expired", 409);
     if (!(await withinBudget("answer"))) return fail("day_full", 429);
 
-    const answer = typed ? { transcript: typed, words: [] } : await hear(audio as Blob, state.language);
+    const answer = typed ? { transcript: await inTalkLanguage(typed, state), words: [] } : await hear(audio as Blob, state.language);
     const reply = (body: TalkAnswered) =>
       NextResponse.json(body, { headers: { "Cache-Control": "no-store" } });
     if (answer.transcript.length < 2) return reply({ answer, voice: null, line: null, state: sealed, last: false });
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
     const last = state.turns.length + 1 === ANSWERS;
     const [line, voice] = await Promise.all([
       (last ? giveIn : doubtAgain)(state, answer.transcript),
-      typed ? readAloud(state, typed) : null,
+      typed ? readAloud(state, answer.transcript) : null,
     ]);
     const next = seal({
       ...state,

@@ -15,8 +15,13 @@ const comeBack = "मुफ़्त में पॉलिश? और दुक
 /** What each Sarvam address was asked, in order. */
 let sent: { path: string; body: unknown }[];
 
+const replies: Record<string, unknown> = {
+  come_back: { lines: [{ heard: "मुफ़्त में पॉलिश", line: comeBack, mood: "annoyed" }] },
+  rewrite: { line: written },
+};
+type Asked = { messages: { content: string }[]; response_format: { json_schema: { name: string } } };
+
 const answers: Record<string, unknown> = {
-  "/v2/chat/completions": { choices: [{ message: { content: JSON.stringify({ lines: [{ heard: "मुफ़्त में पॉलिश", line: comeBack, mood: "annoyed" }] }) } }] },
   "/text-to-speech": { audios: [Buffer.from("sound").toString("base64")] },
   "/speech-to-text": { transcript: "नहीं मैडम", words: [{ text: "नहीं", start: 0.1, end: 0.4 }, { text: "मैडम", start: 0.4, end: 0.9 }] },
 };
@@ -27,7 +32,12 @@ beforeEach(() => {
   vi.spyOn(console, "info").mockImplementation(() => undefined);
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     const path = new URL(url).pathname;
-    sent.push({ path, body: typeof init.body === "string" ? JSON.parse(init.body) : init.body });
+    const body = typeof init.body === "string" ? JSON.parse(init.body) : init.body;
+    sent.push({ path, body });
+    if (path === "/v2/chat/completions") {
+      const content = JSON.stringify(replies[(body as Asked).response_format.json_schema.name]);
+      return Response.json({ choices: [{ message: { content } }] });
+    }
     return Response.json(answers[path] ?? {}, { status: answers[path] ? 200 : 404 });
   });
 });
@@ -66,6 +76,14 @@ describe("a typed answer", () => {
     const spoken = sent.filter((s) => s.path === "/text-to-speech").map((s) => s.body as { text: string; speaker: string });
     expect(spoken.find((s) => s.text === written)?.speaker).toBe(voiceFor("hi-IN", "uncle"));
     expect(spoken.find((s) => s.text !== written)?.speaker).toBe(voiceFor("hi-IN", "aunty"));
+  });
+
+  it("in English letters is put into the language of the talk before she hears it", async () => {
+    const reply = (await (await write("No madam, if it turns black I'll polish it free")).json()) as TalkAnswered;
+    expect(reply.answer.transcript).toBe(written);
+    expect(open(reply.state)?.turns[0]?.answered).toBe(written);
+    const heard = sent.filter((s) => s.path === "/v2/chat/completions" && (s.body as Asked).response_format.json_schema.name === "come_back");
+    expect((heard[0]!.body as Asked).messages.at(-1)!.content).toContain(`Shopkeeper: ${written}`);
   });
 
   it("that says nothing never reaches Sarvam", async () => {

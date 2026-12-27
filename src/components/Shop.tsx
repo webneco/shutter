@@ -90,6 +90,8 @@ export function Shop() {
   /** The owner types the answers, because there is no microphone or they would rather not speak. */
   const [typing, setTyping] = useState(false);
   const [typed, setTyped] = useState("");
+  /** The typed answer was put into the language of the talk, so the owner is shown what it became. */
+  const [rewritten, setRewritten] = useState(false);
   /** They tapped "Not right?", and are asked once more before the last answer is dropped. */
   const [goingBack, setGoingBack] = useState(false);
   /** The finished sample talk is on, in place of the owner's own. */
@@ -435,6 +437,7 @@ export function Shop() {
       if (!reply.voice) throw new TalkError("broken");
       const answer = await aiSpoken("owner", { text: reply.answer.transcript, mood: "doubt" }, reply.voice);
       setTyped("");
+      setRewritten(answer.text !== text);
       return { reply, loud: false, answer };
     });
   }
@@ -743,7 +746,7 @@ export function Shop() {
   const talking = phase !== "shut" && phase !== "film" && phase !== "call";
   /** What was written down from the last answer, shown before it goes into the video. */
   const answered = phase === "turn" && lines.length > 2;
-  const heardLast = answered && !lines.at(-2)!.read ? lines.at(-2)!.text : "";
+  const heardLast = answered && (!lines.at(-2)!.read || rewritten) ? lines.at(-2)!.text : "";
   const status = {
     shut: "",
     coming: t.coming,
