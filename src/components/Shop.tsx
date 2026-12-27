@@ -850,12 +850,20 @@ export function Shop() {
         </section>
       )}
 
-      {talking && (
-        <ol className={styles.log} aria-live="polite">
-          {lines.map((l, i) => (
-            <li key={i} data-by={l.by}>{l.text}</li>
-          ))}
-        </ol>
+      {(talking || phase === "call") && (
+        <div className={styles.side}>
+          <h2>
+            <small>{t.today}</small>
+            {sells}
+          </h2>
+          {talking && (
+            <ol aria-live="polite">
+              {lines.map((l, i) => (
+                <li key={i} data-by={l.by}>{l.text}</li>
+              ))}
+            </ol>
+          )}
+        </div>
       )}
 
       {phase === "film" && (
