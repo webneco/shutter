@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Item } from "@/lib/card";
 import { startLiveCall, type LiveCall, type Said } from "@/lib/call";
 import { checkCoworkConnector, type ListedTool } from "@/lib/cowork-check";
+import { MAX_CHANGE, askPlanner, plannerReady, type PlannedDay, type PlanStep } from "@/lib/week";
 import { LANGUAGES, languageOf, type Language } from "@/lib/languages";
 import { readPrefill, SHUTTER_URL } from "@/lib/link";
 import { doubtForTalk, REMINDER_CHANNELS, REMINDER_TIMES, reminderFor, type ReminderChannel, type ReminderTime } from "@/lib/reminder";
@@ -927,8 +928,10 @@ const COWORK_URL = "https://indus.sarvam.ai/indus";
 const CONNECTOR_URL = `${SHUTTER_URL}/api/mcp`;
 const SKILL_FILE = "/shutter-cowork-skill.md";
 
-type PlanDay = { day: number; objection: string; angle: string };
-type PlanState = { status: "idle" | "loading" | "done" | "failed"; days: PlanDay[]; sells: string; language: Language | "" };
+type PlanDay = { day: number; objection: string; angle: string } & Partial<Pick<PlannedDay, "date" | "occasion">>;
+/** `note` and `state` come only from the planner agent, and `state` is what lets the owner ask it for a change. */
+type PlanState = { status: "idle" | "loading" | "done" | "failed"; days: PlanDay[]; sells: string; language: Language | ""; note?: string; state?: string };
+type ChangeState = "idle" | "loading" | "failed";
 type CheckState = { status: "idle" | "loading" | "done" | "failed"; tools: ListedTool[] };
 
 /** Asks the Cowork connector on this site for a week of customer doubts. */
@@ -968,12 +971,22 @@ function Cowork({
   const [time, setTime] = useState<ReminderTime>("9 AM");
   const [channel, setChannel] = useState<ReminderChannel>("cowork");
   const [plan, setPlan] = useState<PlanState>({ status: "idle", days: [], sells: "", language: "" });
+  const [step, setStep] = useState<PlanStep>("search");
+  const [change, setChange] = useState("");
+  const [changing, setChanging] = useState<ChangeState>("idle");
+  const [hasAgent, setHasAgent] = useState(false);
   const [check, setCheck] = useState<CheckState>({ status: "idle", tools: [] });
   const drawer = useRef<HTMLDetailsElement>(null);
   const reminder = reminderFor({ sells, price, language }, tongue, time, channel);
   const hasShop = sells.trim().length >= 2;
   // A plan belongs to the shop it was written for.
   const planIsCurrent = plan.sells === sells.trim() && plan.language === language;
+
+  useEffect(() => {
+    plannerReady()
+      .then(setHasAgent)
+      .catch(() => undefined);
+  }, []);
 
   function copy(what: "url" | "prompt", text: string) {
     navigator.clipboard
@@ -989,11 +1002,36 @@ function Cowork({
     if (!hasShop || plan.status === "loading") return;
     const shop = { sells: sells.trim(), language };
     setPlan({ status: "loading", days: [], ...shop });
+    setChanging("idle");
+    setStep("search");
+    if (hasAgent) {
+      try {
+        const week = await askPlanner({ ...shop, price }, setStep);
+        return setPlan({ status: "done", ...week, ...shop });
+      } catch {
+        // The connector can still write a week, without the look at what is coming up.
+        setStep("write");
+      }
+    }
     try {
       const days = await fetchWeek(shop.sells, price, language);
       setPlan({ status: "done", days, ...shop });
     } catch {
       setPlan({ status: "failed", days: [], ...shop });
+    }
+  }
+
+  async function changePlan() {
+    const wish = change.trim();
+    if (!plan.state || wish.length < 2 || changing === "loading") return;
+    setChanging("loading");
+    try {
+      const week = await askPlanner({ state: plan.state, change: wish }, () => undefined);
+      setPlan({ ...plan, ...week });
+      setChange("");
+      setChanging("idle");
+    } catch {
+      setChanging("failed");
     }
   }
 
@@ -1012,6 +1050,12 @@ function Cowork({
     onUse(doubtForTalk(doubt));
   }
 
+  const waiting = !hasAgent ? t.coworkWeekWait : step === "search" ? t.weekSearch : t.weekWrite;
+  const dayLabel = (d: PlanDay) =>
+    d.date
+      ? new Intl.DateTimeFormat(tongue === "hi" ? "hi-IN" : "en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d.date}T00:00:00Z`))
+      : `${t.coworkDay} ${d.day}`;
+
   const timeLabel = (value: ReminderTime) => (tongue === "hi" ? { "8 AM": "सुबह 8", "9 AM": "सुबह 9", "11 AM": "सुबह 11", "7 PM": "शाम 7" }[value] : value);
   const channelLabel = (value: ReminderChannel) => ({ email: t.coworkEmail, slack: t.coworkSlack, cowork: t.coworkHere })[value];
 
@@ -1022,30 +1066,48 @@ function Cowork({
 
       <section className={styles.week} aria-labelledby="cowork-week">
         <h2 id="cowork-week">{t.coworkWeek}</h2>
-        <p>{hasShop ? t.coworkWeekWhy : t.coworkWeekNeed}</p>
-        <button type="button" className={styles.preview} disabled={!hasShop || plan.status === "loading"} onClick={() => void preview()}>
-          {plan.status === "loading" && planIsCurrent ? t.coworkWeekWait : plan.status === "done" && planIsCurrent ? t.coworkWeekAgain : t.coworkWeekPreview}
+        <p>{!hasShop ? t.coworkWeekNeed : hasAgent ? t.weekAgentWhy : t.coworkWeekWhy}</p>
+        <button type="button" className={styles.preview} disabled={!hasShop || plan.status === "loading" || changing === "loading"} onClick={() => void preview()}>
+          {plan.status === "loading" && planIsCurrent ? waiting : plan.status === "done" && planIsCurrent ? t.coworkWeekAgain : t.coworkWeekPreview}
         </button>
         <p role="status" className={styles.weekStatus}>
-          {plan.status === "loading" && planIsCurrent ? t.coworkWeekWait : plan.status === "failed" && planIsCurrent ? t.coworkWeekFailed : ""}
+          {plan.status === "loading" && planIsCurrent ? waiting : plan.status === "failed" && planIsCurrent ? t.coworkWeekFailed : ""}
         </p>
         {plan.status === "done" && planIsCurrent && (
-          <ol className={styles.days}>
-            {plan.days.map((d) => (
-              <li key={d.day}>
-                <small>
-                  {t.coworkDay} {d.day}
-                </small>
-                <p className={styles.dayDoubt}>{d.objection}</p>
-                <p className={styles.dayAngle}>
-                  <b>{t.coworkAngle}:</b> {d.angle}
+          <>
+            {plan.note && <p className={styles.weekNote}>{plan.note}</p>}
+            <ol className={styles.days}>
+              {plan.days.map((d) => (
+                <li key={d.day}>
+                  <small>{dayLabel(d)}</small>
+                  {d.occasion && <small className={styles.occasion}>{d.occasion}</small>}
+                  <p className={styles.dayDoubt}>{d.objection}</p>
+                  <p className={styles.dayAngle}>
+                    <b>{t.coworkAngle}:</b> {d.angle}
+                  </p>
+                  <button type="button" onClick={() => useToday(d.objection)}>
+                    {t.coworkUseToday}
+                  </button>
+                </li>
+              ))}
+            </ol>
+            {plan.state && (
+              <form
+                className={styles.change}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void changePlan();
+                }}
+              >
+                <label htmlFor="week-change">{t.weekChange}</label>
+                <input id="week-change" value={change} maxLength={MAX_CHANGE} placeholder={t.weekChangeHint} onChange={(e) => setChange(e.target.value)} />
+                <button disabled={change.trim().length < 2 || changing === "loading"}>{changing === "loading" ? t.weekChanging : t.weekChangeSend}</button>
+                <p role="status" className={styles.weekStatus}>
+                  {changing === "loading" ? t.weekChanging : changing === "failed" ? t.weekChangeFailed : ""}
                 </p>
-                <button type="button" onClick={() => useToday(d.objection)}>
-                  {t.coworkUseToday}
-                </button>
-              </li>
-            ))}
-          </ol>
+              </form>
+            )}
+          </>
         )}
       </section>
 

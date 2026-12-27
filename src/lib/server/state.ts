@@ -55,3 +55,26 @@ export function open(sealed: string, now = Date.now()): TalkState | null {
   if (!parsed.success || now - parsed.data.at > TWO_HOURS) return null;
   return parsed.data;
 }
+
+/** The planner agent's session, signed so only the phone that started it can ask for a change. */
+const Week = z.object({
+  session: z.string(),
+  shop: z.object({ sells: z.string(), price: z.string(), language: z.enum(LANGUAGE_CODES) }),
+  dates: z.array(z.string()).length(7),
+  /** Whether the agent looked anything up for this week. */
+  searched: z.boolean(),
+  at: z.number(),
+});
+export type WeekState = z.infer<typeof Week>;
+
+export function sealWeek(state: WeekState): string {
+  const body = Buffer.from(JSON.stringify(state)).toString("base64url");
+  return `${body}.${sign(body, "week").toString("base64url")}`;
+}
+
+export function openWeek(sealed: string, now = Date.now()): WeekState | null {
+  const body = trusted(sealed, "week");
+  if (!body) return null;
+  const parsed = Week.safeParse(JSON.parse(Buffer.from(body, "base64url").toString()));
+  return parsed.success && now - parsed.data.at <= TWO_HOURS ? parsed.data : null;
+}

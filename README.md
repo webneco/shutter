@@ -40,8 +40,17 @@ It works in 11 languages: Hindi, Marathi, English, Gujarati, Tamil, Telugu, Kann
 | Bulbul | Gives the customer her voice. With a voice model that takes stage directions, she acts the line: confused, cross, a laugh, a sigh (`src/lib/server/acting.ts`) |
 | Token Factory | Once the video is ready, an open-weight model (`gemma4`) offers three other lines for the top of the video: trust, punchy and price. Tapping one changes the big letters and the words to post. It also says, in one line, what convinced the customer, and gives two doubts tomorrow's customer could bring. Tapping one of those starts the next talk with that doubt (`src/lib/server/coach.ts`) |
 | Voice Agents | A live call. The owner takes a call from a doubtful customer and talks freely, and she can cut in. What was said shows as it happens. After the call, a doubt she raised can become today's video (`src/lib/call.ts`) |
-| Cowork | Reminds the owner every morning. Shutter is a connector Cowork can add by its address, with no sign-in (`src/app/api/mcp/route.ts`). A Cowork agent asks it for today's customer doubt and three openings for the video, or for a week of posts, and sends the owner a link that opens Shutter with the shop already filled in. The skill for that agent is in `cowork/SKILL.md` |
+| Cowork, with Managed Agents | Plans the owner's week. A managed agent looks up the festivals, wedding season and weather ahead, then plans seven videos for these goods around them, one doubt a day, and says what the week is built on. The owner can answer back in their own words ("my shop is shut on Sunday"), and the same agent session changes that plan (`src/lib/server/planner.ts`, `src/app/api/week/route.ts`) |
+| Cowork, as an app | Reminds the owner every morning. Shutter is a connector Cowork can add by its address, with no sign-in (`src/app/api/mcp/route.ts`). A Cowork agent asks it for today's customer doubt and three openings for the video, or for a week of posts, and sends the owner a link that opens Shutter with the shop already filled in. The skill for that agent is in `cowork/SKILL.md` |
 
+
+### The week planner agent
+
+The agent lives in code as an `AgentSpec` (`src/lib/server/planner.ts`): its instructions, `sarvam-105b` as the model, web search as its only tool, and the shape of its answer. With `SARVAM_MANAGED_AGENTS_API_KEY` set, the server creates it, saves a version and deploys it on the first run, and does so again whenever the spec changes. Nothing has to be clicked in a dashboard.
+
+- The page shows each step as it happens, because `/api/week` passes the agent's events on as lines of JSON.
+- The session's id goes to the phone signed, so only the phone that asked for a plan can change it.
+- A festival is shown only if the agent looked something up in that session, because a date from memory can be wrong.
 
 ### Set up Cowork
 
@@ -51,7 +60,7 @@ It works in 11 languages: Hindi, Marathi, English, Gujarati, Tamil, Telugu, Kann
 4. Open **Agents**, press **Create agent** and describe it with the instructions in [`cowork/agent-prompt.md`](cowork/agent-prompt.md). The builder attaches the Shutter connector by itself. `cowork/SKILL.md` can be added as a skill.
 5. Open **Scheduled tasks**, press **New task**, pick that agent, set 9 AM every day and paste the reminder from the same file. **Run now** tries it once, and the answer lands in **Recent chats**.
 
-The closed drawer under the form on the page, **Automate daily with Cowork**, lets the owner preview a week of videos: **Preview my 7-day plan** asks the connector for seven days of customer doubts, and **Use this today** on any day starts the talk with that day's doubt. For the daily reminder, the owner picks a time (8 AM, 9 AM, 11 AM or 7 PM) and where it should come (Email, Slack or Cowork), and the reminder changes to match, with the shop filled in. The drawer also has the connector address, ready to copy, and a **Download Cowork Skill** button that saves `shutter-cowork-skill.md`. **Test Cowork connector** talks to the connector the way Cowork does (`initialize`, then `tools/list`) and shows the tools it finds, so anyone can check the connector from the page.
+The closed drawer under the form on the page, **Automate daily with Cowork**, lets the owner preview a week of videos: **Preview my 7-day plan** asks the week planner, a Sarvam Managed Agent, for seven dated videos, and the box under the plan takes a change in the owner's own words. **Use this today** on any day starts the talk with that day's doubt. If the agent isn't set up or can't answer, the plan comes from the connector instead, without dates or festivals. For the daily reminder, the owner picks a time (8 AM, 9 AM, 11 AM or 7 PM) and where it should come (Email, Slack or Cowork), and the reminder changes to match, with the shop filled in. The drawer also has the connector address, ready to copy, and a **Download Cowork Skill** button that saves `shutter-cowork-skill.md`. **Test Cowork connector** talks to the connector the way Cowork does (`initialize`, then `tools/list`) and shows the tools it finds, so anyone can check the connector from the page.
 
 | Tool | What it gives the agent |
 | --- | --- |

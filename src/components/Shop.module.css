@@ -721,6 +721,39 @@
   font-weight: 800;
   color: var(--blue-deep);
 }
+.weekNote {
+  margin-top: 0.75rem !important;
+  font-weight: 600;
+}
+.days .occasion {
+  margin-left: 0.5rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: var(--blue);
+  color: #fff;
+}
+/* The owner tells the planner agent what to change. */
+.change {
+  margin-top: 0.25rem;
+}
+.change input {
+  margin-top: 0.375rem;
+}
+.change button {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 0.5rem;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: none;
+  color: var(--ink);
+  font-weight: 700;
+  cursor: pointer;
+}
+.change button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
 .dayDoubt {
   margin-top: 0.125rem;
   font-size: 1.125rem !important;
