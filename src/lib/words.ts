@@ -110,7 +110,7 @@ export const WORDS = {
     daysNone: "Today's customer can be the first.",
     daysDone: "Promise kept!",
     daysWeeks: (weeks: number) => `${weeks} weeks in a row.`,
-    daysWhy: "A shutter goes up when you share a video. Tap a day to correct it. Only this phone remembers.",
+    daysWhy: "A shutter goes up when you share a video. Tap a day to correct it. Kept on this device only.",
     cowork: "Plan your week with Cowork",
     coworkWhy: "See what to post for the next seven days. Sarvam Cowork can also remind you every morning, with a Shutter link that already knows your shop.",
     copiedTick: "Copied ✓",

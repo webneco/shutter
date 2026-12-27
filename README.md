@@ -17,6 +17,7 @@ Yet the owner does the hard part all day: answering doubtful customers. Shutter 
 - **Today:** two spoken answers become a finished video. No script, no face, no editing.
 - **Tomorrow:** after each video, two new doubts wait for the next customer to bring.
 - **This week:** an agent plans seven videos around the festivals, wedding season and weather ahead, and Cowork can send each morning's doubt.
+- **All year:** the owner promises 3, 5 or 7 days a week, and a row of seven small shutters shows which days they posted. Sharing a video raises the day's shutter.
 
 ## What is new
 
@@ -90,7 +91,7 @@ Times are from the live site on a laptop, on 27 December 2026 unless a row says 
 | A dub into another language | 67 and 72 seconds, 2 dubs on 25 December |
 | Hearing in a loud shop | At 10 dB above the noise, every word that was right in a quiet room was still right. At 5 dB words go wrong. Computer-made voices and noise |
 | Spelling of the headline | In one talk about sarees, 7 of 14 headlines had a misspelt word before the spelling check, and none of 14 after it |
-| The code | 115 automated tests |
+| The code | 122 automated tests |
 
 **On a real phone.** On 27 December a tester used the live site on an Android phone, finished a talk, saved the video and called it "very easy and interactive". They got stuck once: they tapped **Not right? Say it again** although the page had heard them correctly, and landed back on the old question. Now that note is smaller, **Answer** is the clear next step, and Shutter asks before it goes back.
 
@@ -104,7 +105,7 @@ Times are from the live site on a laptop, on 27 December 2026 unless a row says 
 
 ## Privacy
 
-The server keeps no talk, only a count of the day's customers. The talk travels with the phone, signed so it can't be edited. What the owner says, types or photographs for a rate card goes to Sarvam to be read, and isn't kept here. For a dub, Sarvam keeps the finished files behind signed links. The photo of the goods and the video never leave the phone unless the owner shares them.
+The server keeps no talk, only a count of the day's customers. The talk travels with the phone, signed so it can't be edited. What the owner says, types or photographs for a rate card goes to Sarvam to be read, and isn't kept here. For a dub, Sarvam keeps the finished files behind signed links. The photo of the goods and the video never leave the phone unless the owner shares them. The days they posted are kept in that browser only.
 
 ## Run it
 
