@@ -5,7 +5,7 @@ import { newNumbers, wasSaid } from "../src/lib/grounding";
 import { inOwnScript, mixesLanguages, voiceFor } from "../src/lib/languages";
 import { SAMPLE } from "../src/lib/sample";
 import { open, seal } from "../src/lib/server/state";
-import { MAX_TYPED, readTyped } from "../src/lib/typed";
+import { isEnglish, MAX_TYPED, readTyped } from "../src/lib/typed";
 import type { SampleTalk, TalkAnswered } from "../src/lib/types";
 
 const asked = "भैया, ये चांदी काली तो नहीं पड़ेगी ना?";
@@ -22,6 +22,7 @@ const replies: Record<string, unknown> = {
 type Asked = { messages: { content: string }[]; response_format: { json_schema: { name: string } } };
 
 const answers: Record<string, unknown> = {
+  "/translate": { translated_text: written, source_language_code: "en-IN" },
   "/text-to-speech": { audios: [Buffer.from("sound").toString("base64")] },
   "/speech-to-text": { transcript: "नहीं मैडम", words: [{ text: "नहीं", start: 0.1, end: 0.4 }, { text: "मैडम", start: 0.4, end: 0.9 }] },
 };
@@ -78,8 +79,21 @@ describe("a typed answer", () => {
     expect(spoken.find((s) => s.text !== written)?.speaker).toBe(voiceFor("hi-IN", "aunty"));
   });
 
-  it("in English letters is put into the language of the talk before she hears it", async () => {
-    const reply = (await (await write("No madam, if it turns black I'll polish it free")).json()) as TalkAnswered;
+  it("is told apart: an English sentence, or an Indian language in English letters", () => {
+    expect(["No madam, it is pure silver", "Taste it first, then pay", "Beans are roasted every morning", "I will write it on the bill"].map(isEnglish)).toEqual([true, true, true, true]);
+    expect(["Nahi madam, bill par likh ke deta hoon", "Is saree mein do silai hai", "Purane the, ab naye hain", "Illa madam, nalla irukku", "नहीं, it is pure"].map(isEnglish)).toEqual([false, false, false, false, false]);
+  });
+
+  it("in English goes through Mayura, in the gender of the voice that reads it", async () => {
+    const english = "No madam, if it turns black I'll polish it free";
+    const reply = (await (await write(english)).json()) as TalkAnswered;
+    expect(reply.answer.transcript).toBe(written);
+    expect(sent.find((s) => s.path === "/translate")?.body).toMatchObject({ input: english, target_language_code: "hi-IN", speaker_gender: "Male" });
+    expect(sent.some((s) => s.path === "/v2/chat/completions" && (s.body as Asked).response_format.json_schema.name === "rewrite")).toBe(false);
+  });
+
+  it("in Hindi with English letters is put into the script of the talk before she hears it", async () => {
+    const reply = (await (await write("Nahi madam, kaali pade to muft mein polish kar doonga")).json()) as TalkAnswered;
     expect(reply.answer.transcript).toBe(written);
     expect(open(reply.state)?.turns[0]?.answered).toBe(written);
     const heard = sent.filter((s) => s.path === "/v2/chat/completions" && (s.body as Asked).response_format.json_schema.name === "come_back");

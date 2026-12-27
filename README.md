@@ -88,7 +88,8 @@ Times are from the live site on a laptop, on 27 December 2026 unless a row says 
 | A 7-day plan | 30 to 50 seconds, and 7 to 12 for a change to it |
 | A dub into another language | 67 and 72 seconds, 2 dubs on 25 December |
 | Hearing in a loud shop | At 10 dB above the noise, every word that was right in a quiet room was still right. At 5 dB words go wrong. Computer-made voices and noise |
-| The code | 113 automated tests |
+| Spelling of the headline | In one talk about sarees, 7 of 14 headlines had a misspelt word before the spelling check, and none of 14 after it |
+| The code | 115 automated tests |
 
 **On a real phone.** On 27 December a tester used the live site on an Android phone, finished a talk, saved the video and called it "very easy and interactive". They got stuck once: they tapped **Not right? Say it again** although the page had heard them correctly, and landed back on the old question. Now that note is smaller, **Answer** is the clear next step, and Shutter asks before it goes back.
 
