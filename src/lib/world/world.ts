@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { Body } from "./actor";
-import { auntyLooks, bulbLook, cardLook, haloLook, plateLook, rayLook, type Pictures, type Plate } from "./looks";
+import { auntyLooks, bulbLook, cardLook, haloLook, paintLook, plateLook, rayLook, streetLook, type Pictures, type Plate } from "./looks";
 import { POSES } from "./poses";
 
 /** Where the owner stands. Slopes say how much of the shop fits in the picture. */
@@ -10,7 +10,7 @@ export type Shot = { z: number; y: number; half: number; /** Share of the height
 /** The camera's places. It drifts from one to the next like a game's does. */
 export const SHOTS = {
   /** Deep in the shop, looking at the closed shutter. */
-  back: { z: 3.35, y: 1.6, half: 0.4, over: 0.52 },
+  back: { z: 3.35, y: 1.6, half: 0.37, over: 0.51 },
   /** The whole opening, while she comes in from the street. */
   wide: { z: 2.3, y: 1.58, half: 0.335, over: 0.47 },
   /** Across the counter. */
@@ -58,6 +58,9 @@ const PLATES: Record<"street" | "awning" | "frame" | "counter" | "inside", Plate
 };
 /** The top of the counter, in metres. */
 const COUNTER = 1.02;
+/** The road lies a few steps below the shop, and the houses stand across it. */
+const ROAD = -1.05;
+const ACROSS = -13;
 const FEET = 0.819;
 
 /** A flat rectangle from its corner points. */
@@ -94,6 +97,7 @@ export class World {
   private lamp!: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private halo!: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private auto!: THREE.Mesh;
+  private street!: THREE.ShaderMaterial;
   private shadows: THREE.Mesh[] = [];
   private key = new THREE.DirectionalLight("#fff0dc", 2.1);
   private sun = new THREE.DirectionalLight("#ffe2b0", 2.6);
@@ -113,7 +117,7 @@ export class World {
   static async build(renderer: THREE.WebGLRenderer, load: Loader): Promise<World> {
     const world = new World(renderer);
     const names = ["skin", "skin-normal", "skin-rough", "sari", "sari-metal", "hair", "hair-normal", "eye"] as const;
-    const plates = ["street", "awning", "frame", "counter", "inside", "roller", "auto", "env"] as const;
+    const plates = ["street", "soft", "awning", "frame", "counter", "inside", "roller", "auto", "env"] as const;
     const [model, pictures, views] = await Promise.all([
       load.model("aunty"),
       Promise.all(names.map((n) => load.picture(n))),
@@ -171,16 +175,20 @@ export class World {
       this.set.add(mesh);
       return mesh;
     };
-    const street = plateLook(views.street!, PLATES.street, light, true);
-    add(wall(-8.5, 9, -0.2, 8), street, -10);
-    add(quad([-9, -0.05, -8.5], [9, -0.05, -8.5], [9, -0.05, -0.3], [-9, -0.05, -0.3]), street, -10);
+    this.street = streetLook(views.street!, views.soft!, PLATES.street, light);
+    add(wall(ACROSS, 9, ROAD, 8), this.street, -10);
+    add(quad([-9, ROAD, ACROSS], [9, ROAD, ACROSS], [9, ROAD, -0.3], [-9, ROAD, -0.3]), this.street, -10);
     this.auto = add(new THREE.PlaneGeometry(3.2, 2), cardLook(views.auto!, light), 0);
     add(wall(-0.95, 1.7, 1.4, 3), plateLook(views.awning!, PLATES.awning, light), 1);
     this.roller = add(new THREE.PlaneGeometry(1.5, 2.4375), cardLook(views.roller!, { value: new THREE.Color(1, 0.94, 0.86) }, { top: 2.4 }), 3);
     const frame = plateLook(views.frame!, PLATES.frame, indoor);
+    // Plain wall all round, where the frame's own picture ends.
+    const paint = paintLook("#1f7a68", indoor);
+    for (const s of [-1, 1]) add(quad([s * 0.88, 0.5, 0.15], [s * 1.5, 0.5, 0.15], [s * 1.5, 3, 0.15], [s * 0.88, 3, 0.15]), paint, 3.5);
+    add(wall(0.15, 1.5, 2.7, 3), paint, 3.5);
     add(wall(0.16, 1.1, 0.6, 2.95), frame, 4);
 
-    const inside = plateLook(views.inside!, PLATES.inside, indoor);
+    const inside = plateLook(views.inside!, PLATES.inside, indoor, false, true);
     add(quad([-1.3, COUNTER, 0.98], [1.3, COUNTER, 0.98], [1.3, COUNTER, 0.295], [-1.3, COUNTER, 0.295]), inside, 5);
     const counter = plateLook(views.counter!, PLATES.counter, indoor);
     add(quad([-1.3, COUNTER, 0.98], [1.3, COUNTER, 0.98], [1.3, COUNTER, 0.295], [-1.3, COUNTER, 0.295]), counter, 6);
@@ -336,9 +344,12 @@ export class World {
       this.lamp.material.color.setRGB(1, 0.93 + voice * 0.07, 0.8 + voice * 0.2);
       this.halo.scale.setScalar(0.5 + voice * 0.5);
       this.halo.material.uniforms.power!.value = 0.5 + voice * 0.4;
-      const round = (time * 0.62) % 13;
-      this.auto.visible = open > 0.1 && round < 7;
-      this.auto.position.set(-9 + round * 2.6, 0.9 + Math.abs(Math.sin(time * 9)) * 0.012, -4.6);
+      const round = (time + 1.5) % 17;
+      this.auto.visible = open > 0.1 && round < 5;
+      this.auto.position.set(-8.5 + round * 3.4, ROAD + 0.93 + Math.abs(Math.sin(time * 9)) * 0.012, -9.4);
+      this.street.uniforms.time!.value = time;
+      // Close up, the far side of the road goes a little soft, as through a lens.
+      this.street.uniforms.blur!.value = Math.min(1, Math.max(0, (0.335 - shot.half) / 0.07)) * 0.75;
       const bulbs = this.bulbs.material.uniforms;
       for (let i = 0; i < 32; i++) (bulbs.level!.value as Float32Array)[i] = this.heard[this.heard.length - 1 - i] ?? 0;
       bulbs.time!.value = time;

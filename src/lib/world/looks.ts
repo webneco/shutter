@@ -90,7 +90,7 @@ export function auntyLooks(pictures: Pictures): Record<string, THREE.Material> {
     lash: new THREE.MeshBasicMaterial({ color: "#0c0706", side: THREE.DoubleSide }),
     eye: new THREE.MeshPhysicalMaterial({ map: colour("eye"), roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 0.9 }),
     hair: patch(
-      standard({ map: colour("hair"), normalMap: pictures["hair-normal"], normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.46, color: "#d8c8bf" }),
+      standard({ map: colour("hair"), normalMap: pictures["hair-normal"], normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.54, envMapIntensity: 0.8, color: "#c4b3aa" }),
       { strands: true },
     ),
     jasmine: patch(standard({ color: "#fbf4df", roughness: 0.7 }), { wrap: [0.3, 0.3, 0.2] }),
@@ -114,7 +114,7 @@ const PROJECT = /* glsl */ `
 `;
 
 /** Throws a rendered picture back onto a shape from where the camera stood. */
-export function plateLook(map: THREE.Texture, plate: Plate, light: { value: THREE.Color }, solid = false) {
+export function plateLook(map: THREE.Texture, plate: Plate, light: { value: THREE.Color }, solid = false, stretch = false) {
   map.colorSpace = THREE.NoColorSpace;
   map.flipY = false;
   map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
@@ -127,12 +127,53 @@ export function plateLook(map: THREE.Texture, plate: Plate, light: { value: THRE
       void main() {
         vec3 d = at - from; vec2 slope = d.xy / -d.z;
         vec2 uv = vec2(slope.x / box.x * 0.5 + 0.5, (box.y - slope.y) / (box.y + box.z));
-        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) discard;
+        ${stretch ? "" : "if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) discard;"}
         vec4 c = texture2D(map, uv); if (c.a < 0.004) discard;
         gl_FragColor = vec4(c.rgb * light, c.a);
       }`,
     transparent: !solid,
     depthWrite: solid,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+}
+
+/** The street across the road: a still picture whose leaves and cloths move in the wind. */
+export function streetLook(map: THREE.Texture, soft: THREE.Texture, plate: Plate, light: { value: THREE.Color }) {
+  const look = plateLook(map, plate, light, true);
+  soft.colorSpace = THREE.NoColorSpace;
+  soft.flipY = false;
+  soft.needsUpdate = true;
+  Object.assign(look.uniforms, { soft: { value: soft }, time: { value: 0 }, blur: { value: 0 } });
+  look.fragmentShader = /* glsl */ `
+    uniform sampler2D map, soft; uniform vec3 from, box, light; uniform float time, blur; varying vec3 at;
+    float near(vec2 uv, vec2 c, vec2 r) { vec2 d = (uv - c) / r; return smoothstep(1.0, 0.35, dot(d, d)); }
+    void main() {
+      vec3 d = at - from; vec2 slope = d.xy / -d.z;
+      vec2 uv = vec2(slope.x / box.x * 0.5 + 0.5, (box.y - slope.y) / (box.y + box.z));
+      float gust = 0.65 + 0.35 * sin(time * 0.43);
+      // The neem tree: each patch of leaves on its own beat.
+      float tree = max(near(uv, vec2(0.24, 0.17), vec2(0.27, 0.17)), near(uv, vec2(0.5, 0.12), vec2(0.14, 0.13)));
+      uv += tree * gust * 0.0016 * vec2(sin(time * 1.7 + uv.y * 31.0 + uv.x * 13.0) + 0.5 * sin(time * 3.9 + uv.x * 67.0), 0.7 * sin(time * 2.1 + uv.x * 37.0) + 0.4 * sin(time * 4.7 + uv.y * 71.0));
+      // Awnings and washing.
+      float cloth = max(near(uv, vec2(0.1, 0.362), vec2(0.13, 0.04)), max(near(uv, vec2(0.815, 0.352), vec2(0.14, 0.045)), near(uv, vec2(0.6, 0.205), vec2(0.035, 0.03))));
+      uv.y += cloth * gust * 0.0022 * sin(time * 2.3 - uv.x * 46.0);
+      uv = clamp(uv, 0.0, 1.0);
+      vec3 c = mix(texture2D(map, uv).rgb, texture2D(soft, uv).rgb, blur);
+      c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.12) * vec3(1.12, 1.07, 1.0);
+      gl_FragColor = vec4(c * light, 1.0);
+    }`;
+  return look;
+}
+
+/** One flat colour in the shop's own light. */
+export function paintLook(colour: string, light: { value: THREE.Color }) {
+  return new THREE.ShaderMaterial({
+    uniforms: { colour: { value: new THREE.Color(colour).convertLinearToSRGB() }, light },
+    vertexShader: `void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform vec3 colour, light; void main() { gl_FragColor = vec4(colour * light, 1.0); }`,
+    transparent: true,
+    depthWrite: false,
     side: THREE.DoubleSide,
     toneMapped: false,
   });

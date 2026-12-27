@@ -34,7 +34,7 @@ const FACES: Record<Mood, Look> = {
   hurry: { browInL: 0.6, browInR: 0.6, browUpL: 0.35, browUpR: 0.35, wideL: 0.3, wideR: 0.3 },
   surprised: { browUpL: 1, browUpR: 1, wideL: 0.85, wideR: 0.85 },
   satisfied: { smile: 0.85, squintL: 0.3, squintR: 0.3, browUpL: 0.25, browUpR: 0.25 },
-  listening: { browUpL: 0.4, browDownR: 0.3, squintR: 0.18, smirk: 0.12 },
+  listening: { browUpL: 0.4, browDownR: 0.15, squintR: 0.14, smile: 0.24, smirk: 0.1 },
   thinking: { browUpR: 0.75, browInL: 0.5, smirk: 0.45, pout: 0.12, squintL: 0.15 },
 };
 
