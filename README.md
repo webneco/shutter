@@ -25,7 +25,7 @@ Built for the Sarvam Year-End Hackathon, December 2026. Track: Post More Online.
 
 ## What was tested, and what came out
 
-Times are from the live site on a laptop on 27 December 2026.
+Times are from the live site on a laptop, on 27 December 2026 unless a row says otherwise.
 
 | What | Result | How |
 | --- | --- | --- |
@@ -33,8 +33,8 @@ Times are from the live site on a laptop on 27 December 2026.
 | Her reply to an answer | 2.0 to 5.1 seconds | 8 answers |
 | English captions | under 1 second | 3 talks |
 | Three other openings for the video | about 2 seconds | 3 talks |
-| A 7-day plan | 30 to 50 seconds, and 7 to 12 for a change to it | the managed agent looks up festivals and weather first |
-| The talk dubbed into another language | 67 to 72 seconds | Content Studio |
+| A 7-day plan | 30 to 50 seconds, and 7 to 12 for a change to it | the agent looks up festivals and weather first |
+| The talk dubbed into another language | 67 to 72 seconds | 2 dubs, 25 December |
 | Hearing in a loud shop | At 10 dB above the noise, every word that was right in a quiet room was still right. At 5 dB and below, words go wrong, and the page says it is too loud | computer-made voices and noise |
 | The code | 92 automated tests | `npm test` |
 
