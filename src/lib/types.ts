@@ -24,14 +24,22 @@ export type Subtitles = { lines: string[] };
 
 export type TalkStarted = { line: CustomerLine; who: Who; state: string };
 
+/** A line as sound: MP3 in base64, with Saaras's times for its words. The times are empty when it couldn't listen. */
+export type Voice = Pick<CustomerLine, "audio" | "words">;
+
 export type TalkAnswered = {
   answer: { transcript: string; words: Word[] };
+  /** The owner's typed answer, read by an AI voice. Missing when they spoke it themselves. */
+  voice: Voice | null;
   /** Missing when nothing could be heard, so the owner can answer again. */
   line: CustomerLine | null;
   state: string;
   /** True once the customer has given in. */
   last: boolean;
 };
+
+/** The sound of the sample talk, line by line, and the signed talk at its end and one answer earlier. */
+export type SampleTalk = { voices: Voice[]; state: string; before: string };
 
 /** How far a dub is, 0 to 1, and what is said in it once it is done. */
 export type DubLook = { progress: number; cues: { text: string; start: number; end: number }[] | null };

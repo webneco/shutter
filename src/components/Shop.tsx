@@ -16,8 +16,10 @@ import { bell } from "@/lib/scene/effects";
 import { LiveShop, type Hello } from "@/lib/scene/live";
 import { openWorld } from "@/lib/world/open";
 import { RATE, guessWords, layOut, timeWords, type Film, type Spoken } from "@/lib/scene/timeline";
-import { TalkError, askForCoach, askForPost, askForSubtitles, callCustomer, dub, liveCallReady, readCard, sayGoods, sendAnswer, sheGreets } from "@/lib/talk";
-import type { Coach, CustomerLine, HookStyle, Post, Who } from "@/lib/types";
+import { SAMPLE } from "@/lib/sample";
+import { TalkError, askForCoach, askForPost, askForSubtitles, callCustomer, dub, fetchSample, liveCallReady, readCard, sayGoods, sendAnswer, sendTyped, sheGreets } from "@/lib/talk";
+import { MAX_TYPED, readTyped } from "@/lib/typed";
+import type { Coach, CustomerLine, HookStyle, Post, TalkAnswered, Voice, Who } from "@/lib/types";
 import { PROBLEMS, WORDS, type Tongue } from "@/lib/words";
 import { Icon } from "./Icon";
 import styles from "./Shop.module.css";
@@ -56,10 +58,17 @@ async function loadFonts(fonts: Fonts, text: string) {
   ]).catch(() => undefined);
 }
 
-async function customerSpoken(line: CustomerLine): Promise<Spoken> {
-  const { samples, cut } = await openLine(line.audio);
-  const heard = line.words.map((w) => ({ ...w, start: Math.max(0, w.start - cut), end: Math.max(0, w.end - cut) }));
-  return { by: "customer", text: line.text, mood: line.mood, samples, words: timeWords(line.text, heard, samples.length / RATE) };
+async function aiSpoken(by: Spoken["by"], { text, mood }: Pick<Spoken, "text" | "mood">, voice: Voice): Promise<Spoken> {
+  const { samples, cut } = await openLine(voice.audio);
+  const heard = voice.words.map((w) => ({ ...w, start: Math.max(0, w.start - cut), end: Math.max(0, w.end - cut) }));
+  return { by, text, mood, samples, words: timeWords(text, heard, samples.length / RATE), read: by === "owner" };
+}
+const customerSpoken = (line: CustomerLine) => aiSpoken("customer", line, line);
+
+/** Whether this device has a microphone at all. The browser says so without asking for permission. */
+async function hasMic(): Promise<boolean> {
+  const devices = await navigator.mediaDevices?.enumerateDevices().catch(() => null);
+  return devices ? devices.some((d) => d.kind === "audioinput") : !!navigator.mediaDevices;
 }
 
 export function Shop() {
@@ -78,6 +87,13 @@ export function Shop() {
   const [seconds, setSeconds] = useState(0);
   /** The last answer was given over a loud room, so a word may be wrong. */
   const [noisy, setNoisy] = useState(false);
+  /** The owner types the answers, because there is no microphone or they would rather not speak. */
+  const [typing, setTyping] = useState(false);
+  const [typed, setTyped] = useState("");
+  /** They tapped "Not right?", and are asked once more before the last answer is dropped. */
+  const [goingBack, setGoingBack] = useState(false);
+  /** The finished sample talk is on, in place of the owner's own. */
+  const [sample, setSample] = useState<"" | "wait" | "on">("");
 
   const [post, setPost] = useState<Post | null>(null);
   const [shopName, setShopName] = useState("");
@@ -116,6 +132,10 @@ export function Shop() {
   phaseNow.current = phase;
   const hellos = useRef<Partial<Record<Language, Hello>>>({});
   const finish = useRef<() => void>(() => {});
+  /** What the form held before the sample talk was opened. */
+  const own = useRef<{ sells: string; price: string; language: Language } | null>(null);
+  /** The film starts by itself as soon as it can be shown. */
+  const startFilm = useRef(false);
   const finishSay = useRef<() => void>(() => {});
 
   const t = WORDS[tongue];
@@ -144,6 +164,12 @@ export function Shop() {
   useEffect(() => {
     live.current?.chat(phase === "call" && callStage === "speaking");
   }, [phase, callStage]);
+  useEffect(() => setGoingBack(false), [phase]);
+  useEffect(() => {
+    void hasMic().then((found) => {
+      if (!found) setTyping(true);
+    });
+  }, []);
 
   // A link from a Cowork reminder opens the shop with the goods, the price and the language filled in.
   useEffect(() => {
@@ -188,6 +214,11 @@ export function Shop() {
     };
   }, []);
 
+  // A link can open the finished sample talk. It waits for a tap to play, since a page can't start sound by itself.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("sample")) void openSample(false);
+  }, []);
+
   const explain = useCallback(
     (error: unknown) => {
       if (error instanceof TalkError) say(error.problem);
@@ -197,6 +228,12 @@ export function Shop() {
     },
     [say, t.again],
   );
+
+  /** Without a microphone the talk goes on in writing. */
+  function micFailed(error: unknown) {
+    if (error instanceof MicError && error.reason !== "silent") setTyping(true);
+    explain(error);
+  }
 
   function dropDubs() {
     setVoices("");
@@ -225,7 +262,50 @@ export function Shop() {
     setCoach(null);
     setDubCoach(null);
     setStyle("");
+    setTyped("");
     setPhase("shut");
+    if (own.current) {
+      setSells(own.current.sells);
+      setPrice(own.current.price);
+      setLanguage(own.current.language);
+    }
+    own.current = null;
+    setSample("");
+  }
+
+  /** Shows a finished talk with its video, so anyone can see what comes out before they speak a word. */
+  async function openSample(tapped: boolean) {
+    if (tapped) audioContext();
+    const mine = ++visit.current;
+    const shop = live.current!;
+    setProblem("");
+    setSample("wait");
+    try {
+      const { voices, state: signed, before: earlier } = await fetchSample();
+      const spoken = await Promise.all(SAMPLE.lines.map((line, i) => aiSpoken(line.by, line, voices[i]!)));
+      await loadFonts(fonts.current!, SAMPLE.lines.map((l) => l.text + l.english).join(" ") + SAMPLE.post.hook);
+      if (mine !== visit.current) return;
+      own.current = { sells, price, language };
+      state.current = signed;
+      before.current = earlier;
+      startFilm.current = tapped;
+      setSells(SAMPLE.sells);
+      setPrice("");
+      setLanguage(SAMPLE.language);
+      setLines(spoken);
+      setNoisy(false);
+      setPost(SAMPLE.post);
+      setSecond("en-IN");
+      setSample("on");
+      shop.greeting = null;
+      shop.stand(SAMPLE.who);
+      window.scrollTo(0, 0);
+      setPhase("film");
+    } catch (error) {
+      if (mine !== visit.current) return;
+      setSample("");
+      explain(error);
+    }
   }
 
   function choose(item: Item) {
@@ -241,7 +321,7 @@ export function Shop() {
       await mic.current!.start();
       setSaying("on");
     } catch (error) {
-      explain(error);
+      micFailed(error);
     }
   }
 
@@ -292,6 +372,7 @@ export function Shop() {
     const mine = ++visit.current;
     const shop = live.current!;
     setProblem("");
+    setSample("");
     setLines([]);
     setPost(null);
     setPhase("coming");
@@ -327,31 +408,47 @@ export function Shop() {
     try {
       await mic.current!.start();
     } catch (error) {
-      return explain(error);
+      return micFailed(error);
     }
     live.current!.wait("listening");
     setSeconds(0);
     setPhase("recording");
   }
 
-  async function finishAnswer() {
+  const finishAnswer = () =>
+    react(async (sent) => {
+      const { raw, samples, noisy: loud } = await openAnswer(await mic.current!.stop());
+      live.current!.wait("thinking");
+      const reply = await sendAnswer(sent, await toWav(raw));
+      const { transcript: text, words } = reply.answer;
+      return { reply, loud, answer: { by: "owner", text, mood: "doubt", samples, words: words.length ? words : guessWords(text, samples.length / RATE) } };
+    });
+
+  function sendWriting() {
+    const text = readTyped(typed);
+    if (!text) return say("type_more");
+    setProblem("");
+    live.current!.hush();
+    void react(async (sent) => {
+      live.current!.wait("thinking");
+      const reply = await sendTyped(sent, text);
+      if (!reply.voice) throw new TalkError("broken");
+      const answer = await aiSpoken("owner", { text: reply.answer.transcript, mood: "doubt" }, reply.voice);
+      setTyped("");
+      return { reply, loud: false, answer };
+    });
+  }
+
+  /** Takes the owner's answer, spoken or typed, and lets the customer react to it. */
+  async function react(hearIt: (sent: string) => Promise<{ reply: TalkAnswered; answer: Spoken; loud: boolean }>) {
     const mine = visit.current;
     const shop = live.current!;
     setPhase("thinking");
     try {
-      const { raw, samples, noisy: loud } = await openAnswer(await mic.current!.stop());
-      shop.wait("thinking");
       const sent = state.current;
-      const reply = await sendAnswer(sent, await toWav(raw));
+      const { reply, answer, loud } = await hearIt(sent);
       if (mine !== visit.current) return;
       if (!reply.line) throw new MicError("silent");
-      const answer: Spoken = {
-        by: "owner",
-        text: reply.answer.transcript,
-        mood: "doubt",
-        samples,
-        words: reply.answer.words.length ? reply.answer.words : guessWords(reply.answer.transcript, samples.length / RATE),
-      };
       const line = await customerSpoken(reply.line);
       const all = [...lines, answer, line];
       await loadFonts(fonts.current!, all.map((l) => l.text).join(" "));
@@ -409,6 +506,8 @@ export function Shop() {
 
   function answerAgain() {
     state.current = before.current;
+    // From here on the talk is the visitor's own, even if it began as the sample.
+    setSample("");
     dropDubs();
     const kept = lines.slice(0, -2);
     const last = kept.at(-1)!;
@@ -427,7 +526,8 @@ export function Shop() {
     if (phase !== "film" || !second) return;
     let wanted = true;
     setSecondLines(null);
-    askForSubtitles(state.current, second)
+    const ready = sample === "on" && second === "en-IN" ? Promise.resolve(SAMPLE.lines.map((l) => l.english)) : askForSubtitles(state.current, second);
+    ready
       .then(async (translated) => {
         await loadFonts(fonts.current!, translated.join(" "));
         if (wanted) setSecondLines(translated);
@@ -440,7 +540,7 @@ export function Shop() {
     return () => {
       wanted = false;
     };
-  }, [phase, second, say]);
+  }, [phase, second, sample, say]);
 
   // Token Factory writes other openings while the owner looks over the video. The video works without them.
   useEffect(() => {
@@ -449,7 +549,7 @@ export function Shop() {
     setCoaching(true);
     setCoach(null);
     setStyle("");
-    askForCoach(state.current)
+    (sample === "on" ? Promise.resolve(SAMPLE.coach) : askForCoach(state.current))
       .then((written) => {
         if (wanted) setCoach(written);
       })
@@ -460,7 +560,7 @@ export function Shop() {
     return () => {
       wanted = false;
     };
-  }, [phase]);
+  }, [phase, sample]);
 
   useEffect(() => {
     if (phase !== "film" || !voices || !dubs[voices] || dubCoach) return;
@@ -487,13 +587,19 @@ export function Shop() {
         return translated ? { ...line, second: timeWords(translated, line.words, line.samples.length / RATE) } : line;
       }),
     );
-    return { who: WHO, segments, duration, hook: chosen?.hook ?? (dubbed ? dubbed.post : post)?.hook ?? "", shop: shopName.trim(), sells, price, photo, label: dubbed ? t.tagDub : t.tag };
-  }, [lines, dubbed, voices, post, chosen, second, secondLines, shopName, sells, price, photo, t.tag, t.tagDub]);
+    return { who: WHO, segments, duration, hook: chosen?.hook ?? (dubbed ? dubbed.post : post)?.hook ?? "", shop: shopName.trim(), sells, price, photo, label: dubbed ? t.tagDub : lines.some((l) => l.read) ? t.tagBoth : t.tag };
+  }, [lines, dubbed, voices, post, chosen, second, secondLines, shopName, sells, price, photo, t.tag, t.tagBoth, t.tagDub]);
 
   useEffect(() => {
     if (phase !== "film" || lines.length === 0) return;
     const made = film();
-    void loadFonts(fonts.current!, `${made.shop}${made.label}${made.sells}₹0123456789,.`).then(() => live.current?.showFilm(made));
+    void loadFonts(fonts.current!, `${made.shop}${made.label}${made.sells}₹0123456789,.`).then(() => {
+      live.current?.showFilm(made);
+      if (!startFilm.current) return;
+      startFilm.current = false;
+      live.current?.playFilm();
+      setPlaying(true);
+    });
     setVideo((old) => {
       if (old) URL.revokeObjectURL(old.url);
       return null;
@@ -575,6 +681,7 @@ export function Shop() {
     audioContext();
     const mine = ++visit.current;
     setProblem("");
+    setSample("");
     setCallSaid([]);
     setCallStage("connecting");
     setPhase("call");
@@ -604,7 +711,7 @@ export function Shop() {
       if (wide()) shop.peek(WHO);
       setPhase("shut");
       if (error instanceof DOMException && error.name === "NotAllowedError") say("mic_denied");
-      else if (error instanceof DOMException && error.name === "NotFoundError") say("mic_missing");
+      else if (error instanceof DOMException && error.name === "NotFoundError") say("call_mic");
       else say("call_failed");
     }
   }
@@ -635,12 +742,13 @@ export function Shop() {
 
   const talking = phase !== "shut" && phase !== "film" && phase !== "call";
   /** What was written down from the last answer, shown before it goes into the video. */
-  const heardLast = phase === "turn" && lines.length > 2 ? lines.at(-2)!.text : "";
+  const answered = phase === "turn" && lines.length > 2;
+  const heardLast = answered && !lines.at(-2)!.read ? lines.at(-2)!.text : "";
   const status = {
     shut: "",
     coming: t.coming,
     asking: t.listen,
-    turn: t.yourTurn,
+    turn: answered ? t.nextTurn : t.yourTurn,
     recording: `${seconds} / ${MAX_ANSWER_SECONDS}`,
     thinking: t.thinking,
     film: t.ready,
@@ -673,26 +781,79 @@ export function Shop() {
         {talking && (
           <div className={styles.counter}>
             {heardLast && (
-              <div className={styles.check}>
-                <p>
-                  <small>{t.heardYou}</small> {heardLast}
-                </p>
-                {noisy && <p className={styles.loud}>{t.noisy}</p>}
-                <button onClick={answerAgain}>{t.fix}</button>
+              <div className={styles.check} data-asks={goingBack}>
+                {goingBack ? (
+                  <>
+                    <p>{t.backAsk}</p>
+                    <button onClick={answerAgain}>{t.backYes}</button>
+                    <button onClick={() => setGoingBack(false)}>{t.backNo}</button>
+                  </>
+                ) : (
+                  <>
+                    <p>
+                      <small>{t.heardYou}</small> {heardLast}
+                    </p>
+                    {noisy && <p className={styles.loud}>{t.noisy}</p>}
+                    <button onClick={() => setGoingBack(true)}>{t.fix}</button>
+                  </>
+                )}
               </div>
             )}
             <p role="status" className={styles.status} data-problem={!!problem}>{problem || status}</p>
-            <button
-              ref={meter}
-              className={styles.mic}
-              data-on={phase === "recording"}
-              data-busy={phase === "thinking" || phase === "coming"}
-              disabled={phase !== "turn" && phase !== "recording"}
-              onClick={phase === "recording" ? finishAnswer : startAnswer}
-            >
-              <span><Icon name={phase === "recording" ? "stop" : "mic"} size={36} /></span>
-              {phase === "recording" ? t.done : t.speak}
-            </button>
+            {typing && phase === "turn" ? (
+              <form
+                className={styles.type}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  sendWriting();
+                }}
+              >
+                <textarea
+                  id="typed"
+                  aria-label={t.typeLabel}
+                  aria-describedby="typed-why"
+                  rows={2}
+                  value={typed}
+                  maxLength={MAX_TYPED}
+                  placeholder={t.typeHint}
+                  enterKeyHint="send"
+                  autoFocus={wide()}
+                  onChange={(e) => setTyped(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+                    e.preventDefault();
+                    sendWriting();
+                  }}
+                />
+                <button aria-label={t.send} title={t.send} disabled={!readTyped(typed)}>
+                  <Icon name="send" size={28} />
+                </button>
+                <small id="typed-why">{t.typeWhy}</small>
+              </form>
+            ) : (
+              <button
+                ref={meter}
+                className={styles.mic}
+                data-on={phase === "recording"}
+                data-busy={phase === "thinking" || phase === "coming"}
+                disabled={phase !== "turn" && phase !== "recording"}
+                onClick={phase === "recording" ? finishAnswer : startAnswer}
+              >
+                <span><Icon name={phase === "recording" ? "stop" : "mic"} size={36} /></span>
+                {phase === "recording" ? t.done : t.speak}
+              </button>
+            )}
+            {phase === "turn" && (
+              <button
+                className={styles.swap}
+                onClick={() => {
+                  setProblem("");
+                  setTyping(!typing);
+                }}
+              >
+                {typing ? t.speakInstead : t.typeInstead}
+              </button>
+            )}
           </div>
         )}
         {phase === "call" && (
@@ -808,6 +969,11 @@ export function Shop() {
               <Icon name="up" size={26} />
               {t.open}
             </button>
+            <button type="button" className={styles.watch} disabled={sample === "wait" || reading || saying !== ""} onClick={() => void openSample(true)}>
+              <Icon name="play" />
+              <b>{sample === "wait" ? t.sampleWait : t.sample}</b>
+              <small>{t.sampleWhy}</small>
+            </button>
             <p role="alert" className={styles.problem}>{problem}</p>
             <div className={styles.tiles}>
               <label className={styles.tile} aria-busy={reading}>
@@ -868,7 +1034,13 @@ export function Shop() {
 
       {phase === "film" && (
         <section className={styles.result}>
-          <h2>{t.ready}</h2>
+          <h2>{sample === "on" ? t.sampleReady : t.ready}</h2>
+          {sample === "on" && (
+            <div className={styles.sample}>
+              <p>{t.sampleNote}</p>
+              <button onClick={closeShop}>{t.sampleTry}</button>
+            </div>
+          )}
           {noisy && <p>{t.noisyFilm}</p>}
           <label className={styles.photo} data-empty={!photo}>
             <Icon name="camera" />
@@ -978,6 +1150,8 @@ export function Shop() {
                         {advice.tomorrow.map((doubt) => (
                           <button key={doubt} type="button" onClick={() => {
                             const goods = sells;
+                            // Tomorrow's customer comes for the same goods, also after the sample.
+                            own.current = null;
                             closeShop();
                             void openShop(goods, doubt);
                           }}>

@@ -5,7 +5,7 @@ import type { Language } from "./languages";
 import type { Spoken } from "./scene/timeline";
 import type { Problem } from "./server/http";
 import { cutOut, level, openSound, toWav } from "./sound";
-import type { Coach, DubLook, Post, Subtitles, TalkAnswered, TalkStarted, Who } from "./types";
+import type { Coach, DubLook, Post, SampleTalk, Subtitles, TalkAnswered, TalkStarted, Who } from "./types";
 
 export class TalkError extends Error {
   constructor(readonly problem: Problem | "offline") {
@@ -52,6 +52,24 @@ export function sendAnswer(state: string, audio: Blob) {
   form.set("state", state);
   form.set("audio", audio, "answer.wav");
   return send<TalkAnswered>("/api/talk/answer", { body: form });
+}
+
+/** The same answer in writing. An AI voice reads it for the video. */
+export function sendTyped(state: string, text: string) {
+  const form = new FormData();
+  form.set("state", state);
+  form.set("text", text);
+  return send<TalkAnswered>("/api/talk/answer", { body: form });
+}
+
+/** The sound of the finished sample talk. Its words are in sample.ts. */
+export async function fetchSample(): Promise<SampleTalk> {
+  const response = await fetch("/api/sample").catch(() => {
+    throw new TalkError("offline");
+  });
+  const body = (await response.json().catch(() => null)) as (SampleTalk & { problem?: Problem }) | null;
+  if (!response.ok || !body) throw new TalkError(body?.problem ?? "broken");
+  return body;
 }
 
 export const askForPost = (state: string, to?: Language) =>

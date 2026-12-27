@@ -171,6 +171,17 @@ export class LiveShop {
     this.arrive();
   }
 
+  /** Puts her at the counter at once, for a talk that is already over. */
+  stand(who: Who) {
+    this.who = who;
+    this.home = this.peeking = false;
+    this.shutter = this.shutterGoal = 0;
+    this.away = this.awayGoal = 0;
+    this.walk = this.world ? ARRIVE_SECONDS : null;
+    this.shot = SHOTS.hear;
+    this.rest = "listening";
+  }
+
   /** The customer comes in. Resolves when she stands at the counter and has said namaste. */
   enter(who: Who): Promise<void> {
     this.who = who;

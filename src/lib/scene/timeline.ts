@@ -13,6 +13,8 @@ export type Spoken = {
   second?: Word[];
   /** 48 kHz mono. */
   samples: Float32Array<ArrayBuffer>;
+  /** An AI voice reads this line, because the owner typed it. */
+  read?: boolean;
 };
 
 export type Segment = Spoken & { start: number; end: number; loud: Float32Array };

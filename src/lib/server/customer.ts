@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { newNumbers, wasSaid } from "@/lib/grounding";
 import { inOwnScript, languageOf, mixesLanguages, voiceFor, type Language } from "@/lib/languages";
-import { MOODS, type CustomerLine, type Mood, type Post, type Who } from "@/lib/types";
+import { MOODS, type CustomerLine, type Mood, type Post, type Voice, type Who } from "@/lib/types";
 import { act } from "./acting";
 import { SarvamError, hear, judge, speak, think, translate } from "./sarvam";
 import type { TalkState } from "./state";
@@ -26,7 +26,7 @@ const Replies = z.object({
 });
 const PostShape = z.object({ hook: z.string(), caption: z.string() });
 
-type Base = Pick<TalkState, "sells" | "price" | "language" | "who">;
+export type Base = Pick<TalkState, "sells" | "price" | "language" | "who">;
 type Draft = { heard: string; line: string; mood: Mood };
 
 /** Written by hand for the feel of the talk. The goods differ from the owner's, so nothing is copied over. */
@@ -188,7 +188,7 @@ async function best(base: Base, drafts: Draft[], talk: string, vary = false): Pr
   }
 }
 
-async function voiced(base: Base, draft: Draft): Promise<CustomerLine> {
+export async function voiced(base: Base, draft: Draft): Promise<CustomerLine> {
   const audio = await speak({
     text: draft.line,
     acted: act(draft.line, draft.mood),
@@ -196,10 +196,20 @@ async function voiced(base: Base, draft: Draft): Promise<CustomerLine> {
     speaker: voiceFor(base.language, base.who),
     pace: PACE[draft.mood],
   });
-  // A laugh or a sigh can come before the first word, so the captions need her real word times.
+  return { text: draft.line, mood: draft.mood, heard: draft.heard, ...(await timed(audio, base.language)) };
+}
+
+/** A laugh or a sigh can come before the first word, so the captions need the real word times. */
+async function timed(audio: string, language: Language): Promise<Voice> {
   const clip = new Blob([Buffer.from(audio, "base64")], { type: "audio/mpeg" });
-  const { words } = await hear(clip, base.language, 2500).catch(() => ({ words: [] }));
-  return { text: draft.line, mood: draft.mood, heard: draft.heard, audio, words };
+  const { words } = await hear(clip, language, 2500).catch(() => ({ words: [] }));
+  return { audio, words };
+}
+
+/** Reads an answer the owner typed, in the voice the customer doesn't have. It is read plainly, with no acting. */
+export async function readAloud({ language, who }: Pick<Base, "language" | "who">, text: string): Promise<Voice> {
+  const speaker = voiceFor(language, who === "aunty" ? "uncle" : "aunty");
+  return timed(await speak({ text, language, speaker, pace: 1 }), language);
 }
 
 const doubtful = (mood: Mood): Mood => (mood === "satisfied" ? "doubt" : mood);
