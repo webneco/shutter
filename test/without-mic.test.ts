@@ -22,7 +22,6 @@ const replies: Record<string, unknown> = {
 type Asked = { messages: { content: string }[]; response_format: { json_schema: { name: string } } };
 
 const answers: Record<string, unknown> = {
-  "/translate": { translated_text: written, source_language_code: "en-IN" },
   "/text-to-speech": { audios: [Buffer.from("sound").toString("base64")] },
   "/speech-to-text": { transcript: "नहीं मैडम", words: [{ text: "नहीं", start: 0.1, end: 0.4 }, { text: "मैडम", start: 0.4, end: 0.9 }] },
 };
@@ -39,7 +38,8 @@ beforeEach(() => {
       const content = JSON.stringify(replies[(body as Asked).response_format.json_schema.name]);
       return Response.json({ choices: [{ message: { content } }] });
     }
-    return Response.json(answers[path] ?? {}, { status: answers[path] ? 200 : 404 });
+    const said = answers[path];
+    return Response.json((typeof said === "function" ? said(body) : said) ?? {}, { status: said ? 200 : 404 });
   });
 });
 afterEach(() => {
@@ -84,12 +84,57 @@ describe("a typed answer", () => {
     expect(["Nahi madam, bill par likh ke deta hoon", "Is saree mein do silai hai", "Purane the, ab naye hain", "Illa madam, nalla irukku", "नहीं, it is pure"].map(isEnglish)).toEqual([false, false, false, false, false]);
   });
 
-  it("in English goes through Mayura, in the gender of the voice that reads it", async () => {
+  describe("in English", () => {
     const english = "No madam, if it turns black I'll polish it free";
-    const reply = (await (await write(english)).json()) as TalkAnswered;
-    expect(reply.answer.transcript).toBe(written);
-    expect(sent.find((s) => s.path === "/translate")?.body).toMatchObject({ input: english, target_language_code: "hi-IN", speaker_gender: "Male" });
-    expect(sent.some((s) => s.path === "/v2/chat/completions" && (s.body as Asked).response_format.json_schema.name === "rewrite")).toBe(false);
+    const plain = "No madam, if the anklet turns black I will polish it for free.";
+    const eaten = "नहीं मैडम, काली पड़े तो मुफ़्त में पॉलिश खा लूँगा।";
+    const spelledOut = "नो मैडम, इफ़ इट टर्न्स ब्लैक आई विल पॉलिश इट फ़्री";
+    /** Prism's answers for the tries, by their words. */
+    let weights: Record<string, [same: number, said: number]>;
+    const lineFor = (input: string) => ({ translated_text: input === plain ? written : eaten });
+
+    beforeEach(() => {
+      weights = { [written]: [0.9, 0.9], [eaten]: [0.2, 0.95], [spelledOut]: [0.9, 0.1] };
+      replies.plainly = { plain, line: spelledOut };
+      answers["/translate"] = ({ input }: { input: string }) => lineFor(input);
+      answers["/v2/systemone"] = ({ state: { lines }, questions }: { state: { lines?: Record<string, string> }; questions: object }) => ({
+        answers: Object.fromEntries(
+          Object.keys(questions).map((id) => [id, { noul: weights[lines?.[`line ${Number(id.at(-1)) + 1}`] ?? ""]?.[id.startsWith("same") ? 0 : 1] ?? 0.5 }]),
+        ),
+      });
+    });
+    afterEach(() => {
+      delete replies.plainly;
+      delete answers["/v2/systemone"];
+    });
+
+    const told = async () => ((await (await write(english)).json()) as TalkAnswered).answer.transcript;
+
+    it("reaches her as the try that says the same, not the one that reads best", async () => {
+      expect(await told()).toBe(written);
+      const asks = sent.filter((s) => s.path === "/translate").map((s) => s.body);
+      expect(asks).toContainEqual(expect.objectContaining({ input: english, target_language_code: "hi-IN", speaker_gender: "Male" }));
+      expect(asks).toContainEqual(expect.objectContaining({ input: plain, speaker_gender: "Male" }));
+      const asked = sent.find((s) => s.path === "/v2/chat/completions" && (s.body as Asked).response_format.json_schema.name === "plainly")!.body as Asked;
+      expect(asked.messages.at(-1)!.content).toContain("चांदी की पायल");
+      expect(asked.messages.at(-1)!.content).toContain(english);
+    });
+
+    it("still reaches her when 105B gives no plain English, or Prism no answer", async () => {
+      delete replies.plainly;
+      expect(await told()).toBe(eaten);
+      replies.plainly = { plain, line: spelledOut };
+      delete answers["/v2/systemone"];
+      expect(await told()).toBe(written);
+    });
+
+    it("never carries a number nobody typed, or a letter from another script", async () => {
+      replies.plainly = { plain: "No madam, the 2 year polish is free.", line: spelledOut };
+      expect(await told()).toBe(eaten);
+      replies.plainly = { plain, line: "नहीं मैडम, काली पड़े तो पॉলিশ कर दूँगा।" };
+      weights["नहीं मैडम, काली पड़े तो पॉলিশ कर दूँगा।"] = [1, 1];
+      expect(await told()).toBe(written);
+    });
   });
 
   it("in Hindi with English letters is put into the script of the talk before she hears it", async () => {
