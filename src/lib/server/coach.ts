@@ -49,7 +49,7 @@ Return only one JSON object with these keys:
   "caption" is one or two short sentences to post with the video, then up to three hashtags.
   Write hooks and captions in ${shown}, in its own script.
 - "coach": one short sentence telling the owner what in their answer convinced the customer. Write it in ${spoken}, in its own script.
-- "tomorrow": exactly two other doubts that buyers of these goods really have, each a question the customer could ask at the counter, 5 to 14 words. Write them in ${spoken}, in its own script.
+- "tomorrow": exactly two other practical questions that buyers of these goods ask before paying, such as daily use, size or fit, washing or storing, how long it stays good, when it is ready, exchange or repair. Neither was asked in this talk. Each is a question the customer could ask at the counter, 5 to 14 words, that the owner can answer with one fact. Write them in ${spoken}, in its own script.
 Use only facts the shopkeeper said. Never add a price, number, promise, brand or superlative nobody said. No emoji.`,
     user: said,
   });

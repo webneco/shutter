@@ -1,0 +1,248 @@
+.plan {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.875rem;
+  padding: 1rem;
+  border-radius: 22px;
+  background: var(--sand);
+}
+.plan h3 {
+  font-size: 1.1875rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.plan h3 + p {
+  margin-top: -0.375rem;
+  line-height: 1.4;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  width: 100%;
+  min-height: 64px;
+  margin-top: 0.75rem;
+  padding: 0.5rem 0.25rem 0.5rem 0.75rem;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  color: var(--ink);
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+.row svg {
+  flex: none;
+  color: var(--teal);
+}
+.row span {
+  flex: 1;
+}
+.row b,
+.row small {
+  display: block;
+}
+.row small {
+  color: #5a4438;
+  font-size: 0.9375rem;
+}
+.status {
+  font-weight: 700;
+  line-height: 1.4;
+}
+.status:empty {
+  display: none;
+}
+
+/* The seven days, one open at a time. */
+.note {
+  margin: -0.25rem 0 0.625rem;
+  line-height: 1.4;
+}
+.days {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+.days li {
+  border-top: 1px solid #ecdcc0;
+}
+.days li:first-child {
+  border-top: 0;
+}
+.days li > button {
+  display: grid;
+  grid-template-columns: 54px 1fr 22px;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.5625rem 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+.days li > button svg {
+  color: var(--teal);
+  transition: transform 0.2s;
+}
+.days li[data-open="true"] > button svg {
+  transform: rotate(180deg);
+}
+.days li b {
+  font-weight: 700;
+}
+.date {
+  display: grid;
+  place-items: center;
+  align-self: start;
+  padding: 0.5rem 0 0.25rem;
+  border-radius: 13px;
+  background: var(--mint);
+  color: var(--teal-deep);
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.date small {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.days .occasion {
+  display: table;
+  margin-bottom: 0.1875rem;
+  padding: 0.125rem 0.625rem 0;
+  border-radius: 999px;
+  background: var(--teal);
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.6;
+}
+.days li > div {
+  padding: 0 0 1rem calc(54px + 0.75rem);
+}
+.days li > div p {
+  font-size: 1rem;
+  line-height: 1.4;
+}
+.days li > div button {
+  min-height: 48px;
+  margin-top: 0.625rem;
+  padding: 0 1.125rem;
+  border: 0;
+  border-radius: 14px;
+  background: var(--yellow);
+  color: var(--ink);
+  font-weight: 800;
+  cursor: pointer;
+}
+.blank {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.blank i {
+  height: 56px;
+  border-radius: 13px;
+  background: linear-gradient(90deg, var(--mint) 54px, transparent 0 66px, #f3e7d0 0);
+  animation: breathe 1.6s ease-in-out infinite;
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+/* The owner tells the planner agent what to change. */
+.change {
+  display: grid;
+  gap: 0.375rem;
+  margin-bottom: 0.5rem;
+}
+.change label {
+  font-weight: 700;
+}
+.change input {
+  font-size: 1.0625rem;
+}
+
+.lead {
+  margin: -0.25rem 0 1.25rem;
+  line-height: 1.4;
+}
+.copy {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.copy input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 0.75rem;
+  border: 1.5px solid #cdb99c;
+  border-radius: 13px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 1rem;
+  text-overflow: ellipsis;
+}
+.when {
+  margin: 0.5rem 0;
+}
+.guide > li > a,
+.guide > li > button {
+  display: flex;
+  width: max-content;
+  max-width: 100%;
+  margin-top: 0.5rem;
+}
+.guide details {
+  margin-top: 0.375rem;
+  font-size: 1rem;
+}
+.guide summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--teal);
+  font-weight: 700;
+  cursor: pointer;
+}
+.guide summary::-webkit-details-marker {
+  display: none;
+}
+.guide summary::after {
+  content: "";
+  width: 0.4375rem;
+  height: 0.4375rem;
+  margin: -0.1875rem 0 0 0.5rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+/* What the connector answered, checked the way Cowork talks to it. */
+.tools {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0.625rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tools li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.625rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: 14px;
+  background: var(--mint);
+}
+.tools code {
+  color: var(--teal-deep);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}

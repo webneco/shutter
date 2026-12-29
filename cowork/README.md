@@ -20,7 +20,9 @@ The agent lives in code as an `AgentSpec` (`src/lib/server/planner.ts`): its ins
 
 ## On the page
 
-The closed drawer under the form on the page, **Plan your week with Cowork**, lets the owner preview a week of videos: **Preview my 7-day plan** asks the week planner, a Sarvam Managed Agent, for seven dated videos, and the box under the plan takes a change in the owner's own words. **Use this today** on any day starts the talk with that day's doubt. If the agent isn't set up or can't answer, the plan comes from the connector instead, without dates or festivals. For the daily reminder, the owner picks a time (8 AM, 9 AM, 11 AM or 7 PM) and where it should come (Email, Slack or Cowork), and the reminder changes to match, with the shop filled in. The drawer also has the connector address, ready to copy, and a **Download Cowork Skill** button that saves `shutter-cowork-skill.md`. **Test Cowork connector** talks to the connector the way Cowork does (`initialize`, then `tools/list`) and shows the tools it finds, so anyone can check the connector from the page.
+**My week** on the page has all of it. **Make my plan** asks the week planner, a Sarvam Managed Agent, for seven dated videos. A tap on a day shows how to answer it, and **Use this today** starts the talk with that day's doubt. The box under the plan takes a change in the owner's own words. If the agent isn't set up or can't answer, the plan comes from the connector instead, without dates or festivals.
+
+**Remind me every morning** has the three steps for the daily reminder. The owner picks a time (8 AM, 9 AM, 11 AM or 7 PM) and where it should come (Email, Slack or Cowork), and the reminder changes to match, with the shop filled in. The connector address and the reminder are ready to copy, and **Download the skill** saves `shutter-cowork-skill.md`. **Test the connection** talks to the connector the way Cowork does (`initialize`, then `tools/list`) and shows the tools it finds, so anyone can check it from the page.
 
 ## The connector's tools
 

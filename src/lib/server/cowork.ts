@@ -75,7 +75,7 @@ export async function dailyDoubt(shop: ShopInput): Promise<DailyDoubt> {
     schema: DailyDraft,
     system: `You help a small shop owner in India post one short video today. In Shutter, a doubtful customer asks about their goods and the owner answers aloud, and that talk becomes the video.
 Return only one JSON object with these keys:
-- "doubt": the question a real buyer of these goods would ask at the counter, with real doubt about quality, price, durability or trust. One or two short sentences, 6 to 16 words, in street speech.
+- "doubt": the practical question a real buyer of exactly these goods asks before paying, such as daily use, size or fit, washing or storing, how long it stays good, exchange or repair, or whether it is worth the price. Nothing vague that would fit any shop. One or two short sentences, 6 to 16 words, in street speech.
 - "openings": exactly three objects, one for each style, each with "style", "hook" and "caption".
   "trust": the doubt, answered by what the shop could promise or prove (a bill, a guarantee, the real material).
   "punchy": the same doubt in the cheeky, everyday way people at the counter talk, still polite.
@@ -106,7 +106,7 @@ export async function weeklyPlan(shop: ShopInput): Promise<WeekPlan> {
     schema: WeekDraft,
     system: `You plan one week of short videos for a small shop owner in India. Each video is a doubtful customer asking about the goods and the owner answering aloud in Shutter.
 Return only one JSON object with the key "days": exactly seven objects, in order from day 1 to day 7, each with:
-- "objection": a different doubt a real buyer of these goods would raise at the counter, as a question of 6 to 16 words in street speech. Each day doubts something else: quality, price, durability, trust, freshness, fit, after-sales care, or whatever suits these goods.
+- "objection": a different doubt a real buyer of these goods would raise at the counter, as a question of 6 to 16 words in street speech. Each day asks another practical thing a buyer needs to know before paying: daily use, size or fit, washing or storing, how long it stays good, what is in it, when it is ready, exchange or repair, price, or whatever suits exactly these goods.
 - "angle": one short sentence saying how the owner can answer that doubt in the video, in the same language as the objection.
 Write every "objection" in ${name}, in its own script. The customer only asks and doubts; she never states that something about this shop is true, and never says another shop sells cheaper as a fact. Never invent a price, a discount, a brand or a promise. No emoji.`,
     user: goodsOf(shop),

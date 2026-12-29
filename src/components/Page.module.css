@@ -1,0 +1,75 @@
+.page {
+  position: relative;
+  animation: enter 0.24s cubic-bezier(0.2, 0.9, 0.3, 1);
+  z-index: 1;
+  min-height: 100dvh;
+  padding: calc(4.875rem + env(safe-area-inset-top)) 1.125rem calc(5.75rem + env(safe-area-inset-bottom));
+  background: var(--paper);
+  color: var(--ink);
+}
+/* A page inside a page has only its own way back on top. */
+.page[data-inner="true"] {
+  padding-top: calc(0.75rem + env(safe-area-inset-top));
+  padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+}
+.page > header {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-bottom: 1rem;
+}
+.page > header button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--sand);
+  color: var(--ink);
+  cursor: pointer;
+}
+.page h2 {
+  padding-top: 0.1875rem;
+  font-size: 1.5625rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.page h2:focus-visible {
+  outline: none;
+}
+.page :focus-visible {
+  outline-color: var(--teal-light);
+}
+@media (min-width: 860px) and (min-height: 541px) {
+  .page,
+  .page[data-inner="true"] {
+    grid-area: 2 / 1;
+    align-self: start;
+    min-height: 0;
+    padding: 1.75rem;
+    border-radius: 28px;
+  }
+}
+/* A tablet held upright: the page keeps a readable width. */
+@media (min-width: 600px) and (max-width: 859px) and (min-height: 541px) {
+  .page {
+    padding-inline: max(1.125rem, 50vw - 18rem);
+  }
+}
+/* A phone held sideways: the page takes the right half. */
+@media (min-width: 560px) and (max-height: 540px) and (orientation: landscape) {
+  .page {
+    margin-left: 50%;
+    padding-top: 1rem;
+    padding-right: calc(1.125rem + env(safe-area-inset-right));
+  }
+}
+@keyframes enter {
+  from {
+    transform: translateX(18px);
+    opacity: 0;
+  }
+}

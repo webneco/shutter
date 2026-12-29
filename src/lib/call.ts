@@ -18,7 +18,7 @@ type Handlers = {
  * The SDK gets its signed address from /api/call, which adds the key on the server.
  */
 export async function startLiveCall(sells: string, price: string, language: Language, handlers: Handlers): Promise<LiveCall> {
-  const { BrowserAudioInterface, ConversationAgent, InteractionType, Role } = await import("@sarvam/voice-agents-sdk/browser");
+  const { BrowserAudioInterface, ConversationAgent, InteractionType } = await import("@sarvam/voice-agents-sdk/browser");
   const audio = new BrowserAudioInterface(16000);
   const agent = new ConversationAgent({
     apiKey: "",
@@ -38,8 +38,9 @@ export async function startLiveCall(sells: string, price: string, language: Lang
     },
     audioInterface: audio,
     transcriptCallback: async (msg) => {
+      // The SDK types a Role for the browser but doesn't ship its value there, so compare the word itself.
       const text = msg.content.trim();
-      if (text) handlers.onSaid({ by: msg.role === Role.USER ? "owner" : "customer", text });
+      if (text) handlers.onSaid({ by: String(msg.role) === "user" ? "owner" : "customer", text });
     },
     stateCallback: (state) => {
       const name = String(state).toLowerCase();

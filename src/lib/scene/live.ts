@@ -75,6 +75,10 @@ export class LiveShop {
   pointer: [number, number] = [0, 0];
   /** The form covers the lower part of the shop, as on a phone. */
   low = false;
+  /** A phone held upright, where another page covers all of the shop. */
+  upright = false;
+  /** Another page lies over the shop, so nobody would see it move. */
+  covered = false;
   /** Her spoken namaste, when it has loaded by the time she arrives. */
   greeting: Hello | null = null;
   /** The video is being made on the same 3D shop, so the page leaves it alone. */
@@ -278,7 +282,7 @@ export class LiveShop {
 
   private tick = (now: number) => {
     this.raf = requestAnimationFrame(this.tick);
-    if (this.busy) return void (this.last = now);
+    if (this.busy || (this.covered && this.upright && this.home)) return void (this.last = now);
     // Behind the form the shop is only scenery, so half the pictures will do, and none once it has scrolled away.
     const idle = this.world && this.home && !this.film;
     if (idle && (++this.skipped % (this.pace.easy ? 2 : 4) || (this.low && window.scrollY > window.innerHeight * 0.6))) return;

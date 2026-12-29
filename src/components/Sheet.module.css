@@ -1,0 +1,84 @@
+/* A tap on the video itself closes the sheet. */
+.scrim {
+  position: fixed;
+  inset: 0;
+}
+.sheet {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 3;
+  max-height: min(78dvh, 38rem);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding: 1rem 1.125rem calc(1.25rem + env(safe-area-inset-bottom));
+  border-radius: 28px 28px 0 0;
+  background: var(--paper);
+  box-shadow: 0 -10px 34px rgb(0 0 0 / 0.4);
+  color: var(--ink);
+  animation: rise 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@keyframes rise {
+  from {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+}
+.sheet:focus {
+  outline: none;
+}
+.sheet :focus-visible {
+  outline-color: var(--teal-light);
+}
+.sheet > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.625rem;
+}
+.sheet h2 {
+  font-size: 1.3125rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.sheet > header button {
+  flex: none;
+  min-height: 46px;
+  padding: 0 0 0 0.625rem;
+  border: 0;
+  background: none;
+  color: var(--teal);
+  font-size: 1.0625rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+@media (min-width: 860px) and (min-height: 541px) {
+  .scrim {
+    display: none;
+  }
+  .sheet {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    animation: none;
+  }
+}
+@media (min-width: 600px) and (max-width: 859px) and (min-height: 541px) {
+  .sheet {
+    padding-inline: max(1.125rem, 50vw - 18rem);
+  }
+}
+/* A phone held sideways: the sheet stands beside the video. */
+@media (min-width: 560px) and (max-height: 540px) and (orientation: landscape) {
+  .sheet {
+    inset: 0 0 0 auto;
+    width: 56%;
+    max-height: none;
+    padding-right: calc(1.125rem + env(safe-area-inset-right));
+    border-radius: 28px 0 0 28px;
+  }
+}

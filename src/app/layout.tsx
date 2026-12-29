@@ -24,9 +24,16 @@ export const metadata: Metadata = {
   title: "Shutter: answer one doubtful customer, get today's post",
   description:
     "An AI customer walks into your shop with a doubt. Answer by voice and the talk becomes a captioned video for Instagram and WhatsApp Status.",
+  appleWebApp: { capable: true, title: "Shutter", statusBarStyle: "black" },
 };
 
-export const viewport: Viewport = { themeColor: "#0c2e29", colorScheme: "light", viewportFit: "cover" };
+export const viewport: Viewport = {
+  themeColor: "#0c2e29",
+  colorScheme: "light",
+  viewportFit: "cover",
+  // With the keyboard up, her question and the writing box both stay in sight.
+  interactiveWidget: "resizes-content",
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
