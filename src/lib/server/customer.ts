@@ -421,7 +421,7 @@ export async function readAloud({ language, who }: Pick<Base, "language" | "who"
 
 const doubtful = (mood: Mood): Mood => (mood === "satisfied" ? "doubt" : mood);
 
-const SAME_THING = `Exactly the same thing, never a neighbour of it: "silver anklets" are "चांदी की पायल" in Hindi, not bangles or earrings.`;
+const SAME_THING = `Exactly the same thing, never a neighbour of it: "silver anklets" are "चांदी की पायल" in Hindi, not bangles or earrings. Use the word people say at the counter, even when it is an English word in that script: "phone repair" is "मोबाइल रिपेयर".`;
 
 /** The name, when it is fit to be read out and painted on the video. Goods already in the script of the talk need none. */
 function fitName(name: string, { sells, language }: Pick<Base, "sells" | "language">): string | undefined {
@@ -542,7 +542,7 @@ export async function giveIn(state: TalkState, answer: string): Promise<Customer
         temperature: 0.9,
         system: `${persona(state)}
 
-The shopkeeper has answered your last doubt. You give in, a little grudgingly, and tell him to show, pack or start. Write five versions in "lines". For each:
+The shopkeeper has answered your last doubt. You give in, a little grudgingly, and tell him to show it, pack it or start the work, whichever fits these goods or this work. Write five versions in "lines". For each:
 - "heard": 1 to 5 words copied exactly from his last answer, the bit that won you over.
 - "line": 4 to 10 words. No new doubt, no question. Do not praise the goods or the shop, because you have not tried them yet.
 - "mood": "satisfied".

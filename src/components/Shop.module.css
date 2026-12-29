@@ -991,7 +991,7 @@ span.chip {
     box-shadow: none;
     clip-path: none;
     color: #fff;
-    font-size: clamp(2.375rem, min(4.7vw, 7.6dvh), 3.75rem);
+    font-size: clamp(2.375rem, min(4.7vw, 7.6dvh), 3.375rem);
     letter-spacing: -0.02em;
     line-height: 1.06;
   }
