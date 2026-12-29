@@ -661,7 +661,7 @@ span.chip {
   display: grid;
   place-items: center;
   width: 100%;
-  padding: 50% 0 0;
+  padding: 72% 0 0;
   border: 0;
   background: none;
   color: var(--ink);
@@ -956,7 +956,6 @@ span.chip {
     align-self: center;
     display: block;
     min-height: 0;
-    padding-bottom: 1.5rem;
   }
   .home::before {
     display: none;
@@ -968,7 +967,7 @@ span.chip {
     box-shadow: none;
     clip-path: none;
     color: #fff;
-    font-size: clamp(2.5rem, min(4.7vw, 8.4dvh), 3.75rem);
+    font-size: clamp(2.375rem, min(4.7vw, 7.6dvh), 3.75rem);
     letter-spacing: -0.02em;
     line-height: 1.06;
   }

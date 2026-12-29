@@ -4,7 +4,7 @@
 
 [**Try it live**](https://shutter-dukaan.vercel.app) · [**Watch a finished talk**](https://shutter-dukaan.vercel.app/?sample=1) · no login, no microphone needed
 
-![The Shutter home page: a box asking what you sell, the buttons Raise the shutter and Watch a finished talk, and a 3D shop with today's customer waiting across the street under a half-raised shutter](docs/shutter.jpg)
+![The Shutter home page: the line Answer one customer, get today's video, one box asking what you sell, one big button Raise the shutter, and a 3D shop where today's customer says which language she speaks](docs/shutter.jpg)
 
 Built for the Sarvam Year-End Hackathon, December 2026. Track: **Post More Online**.
 
@@ -17,9 +17,9 @@ Yet the owner does the hard part all day: answering doubtful customers. Shutter 
 - **Today:** two spoken answers become a finished video. No script, no face, no editing.
 - **Tomorrow:** after each video, two new doubts wait for the next customer to bring.
 - **This week:** an agent plans seven videos around the festivals, wedding season and weather ahead, and Cowork can send each morning's doubt.
-- **All year:** the owner promises 3, 5 or 7 days a week, and a row of seven small shutters shows which days they posted. Sharing a video raises the day's shutter.
+- **All year:** under **My week**, the owner promises 3, 5 or 7 days a week, and a row of seven small shutters shows which days they posted. Sharing a video raises the day's shutter.
 
-<img src="docs/promise.webp" width="448" alt="My New Year promise, post 3 days a week. Seven small shutters from Monday to Sunday; Monday's is up and lit, and the line under them says 1 of 3 this week">
+<img src="docs/promise.webp" width="448" alt="My New Year promise with three choices, 3 days, 5 days and every day. Under them seven small shutters from Monday to Sunday; the ones that are up are lit, and a line counts the days posted this week">
 
 ## What is new
 
@@ -31,8 +31,10 @@ She doubts what buyers of those goods really doubt, listens, and picks at the ex
 
 1. Open [the finished talk](https://shutter-dukaan.vercel.app/?sample=1) and press play. That is the kind of video an owner gets.
 2. Press **Try it with what you sell**, tap **Sarees** and press **Raise the shutter**. The customer walks in and asks her first doubt.
-3. Answer her twice. Speak, or press **Type it instead**. English is fine: she hears it in her own language.
+3. Answer her twice. Speak, or press **Type**. English is fine: she hears it in her own language.
 4. Press **Make the video**. The phone or laptop builds the MP4 itself, ready to share or save.
+
+Every screen has one big button. The rest is one tap away: a photo, the shop's name, other headlines, captions and dubs sit along the edge of the video, and the promise, the seven-day plan and the morning reminder live under **My week**.
 
 | She asks, you type | Or you speak, and she doubts your words | The talk is a video | What people see |
 | --- | --- | --- | --- |
@@ -95,7 +97,7 @@ Times are from the live site on a laptop, on 27 December 2026 unless a row says 
 | Spelling of the headline | In one talk about sarees, 7 of 14 headlines had a misspelt word before the spelling check, and none of 14 after it |
 | The code | 122 automated tests |
 
-**On a real phone.** On 27 December a tester used the live site on an Android phone, finished a talk, saved the video and called it "very easy and interactive". They got stuck once: they tapped **Not right? Say it again** although the page had heard them correctly, and landed back on the old question. Now that note is smaller, **Answer** is the clear next step, and Shutter asks before it goes back.
+**On a real phone.** On 27 December a tester used the live site on an Android phone, finished a talk, saved the video and called it "very easy and interactive". They got stuck once: they tapped **Not right? Say it again** although the page had heard them correctly, and landed back on the old question. Now that note is smaller, **Answer** is the clear next step, and Shutter asks before it goes back. The page was made simpler on 29 December, after that test.
 
 ## Limits
 
@@ -119,7 +121,7 @@ npm run dev
 
 Without a key: `npm run mock:sarvam` in one terminal, then `SARVAM_API_KEY=test SARVAM_BASE_URL=http://localhost:4010 npm run dev` in another. `npm test` runs the tests.
 
-Next.js and TypeScript. The page is [`Shop.tsx`](src/components/Shop.tsx), the customer's thinking is in [`src/lib/server`](src/lib/server), the MP4 and captions in [`src/lib/scene`](src/lib/scene), and the 3D shop in [`src/lib/world`](src/lib/world).
+Next.js and TypeScript. The talk and the video are in [`Shop.tsx`](src/components/Shop.tsx), My week in [`Week.tsx`](src/components/Week.tsx), the customer's thinking is in [`src/lib/server`](src/lib/server), the MP4 and captions in [`src/lib/scene`](src/lib/scene), and the 3D shop in [`src/lib/world`](src/lib/world).
 
 ## License
 
