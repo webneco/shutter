@@ -4,6 +4,7 @@ import { DUB_RATE, cutLines, joinLines } from "./dub";
 import type { Language } from "./languages";
 import type { Spoken } from "./scene/timeline";
 import type { Problem } from "./server/http";
+import type { ShopKind } from "./shops";
 import { cutOut, level, openSound, toWav } from "./sound";
 import type { Coach, DubLook, Post, SampleTalk, Subtitles, TalkAnswered, TalkStarted, Who } from "./types";
 
@@ -37,6 +38,19 @@ export const callCustomer = (sells: string, price: string, language: Language, w
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ sells, price: price || undefined, language, who, doubt: doubt || undefined }),
   });
+
+/** Which of the ready shops looks like the owner's goods. A slow answer is asked for once more, and then the shop does without it. */
+export async function askForShop(sells: string, tries = 2): Promise<ShopKind> {
+  const asked = await send<{ shop: ShopKind }>("/api/shop", {
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sells }),
+    signal: AbortSignal.timeout(4000),
+  }).catch((error: unknown) => {
+    if (tries > 1) return null;
+    throw error;
+  });
+  return asked ? asked.shop : askForShop(sells, tries - 1);
+}
 
 /** Her spoken namaste, the same for every shop. */
 export async function sheGreets(language: Language) {

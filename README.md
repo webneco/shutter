@@ -62,7 +62,7 @@ flowchart LR
 
 | Sarvam product | Its part | Where |
 | --- | --- | --- |
-| Sarvam 105B | Thinks as the customer, writes the post, and puts an answer typed in English letters ("bill par likh doonga") into her script | [`customer.ts`](src/lib/server/customer.ts) |
+| Sarvam 105B | Thinks as the customer, writes the post, and puts an answer typed in English letters ("bill par likh doonga") into her script. It also picks which of seven 3D shops suits the goods | [`customer.ts`](src/lib/server/customer.ts), [`shop.ts`](src/lib/server/shop.ts) |
 | Sarvam Prism | Weighs every line and headline for sense, so the best one is used. When English is typed, it keeps the one of three tries that still says the same. A rule catches a made-up price; it can't catch a line that makes no sense | [`customer.ts`](src/lib/server/customer.ts) |
 | Bulbul | Her voice, acted with stage directions: confused, cross, a laugh, a sigh. It also reads a typed answer aloud | [`acting.ts`](src/lib/server/acting.ts) |
 | Saaras | Writes the owner's answer down, and times both voices for the captions | [`sarvam.ts`](src/lib/server/sarvam.ts) |
@@ -74,7 +74,7 @@ flowchart LR
 | Voice Agents | A live call with a customer who can cut in. A doubt she raised can become today's video | [`call.ts`](src/lib/call.ts) |
 | Cowork, with Managed Agents | Plans the week, changes the plan when the owner answers back, and sends the morning reminder through Shutter's own connector. [Setup and details](cowork/README.md) | [`planner.ts`](src/lib/server/planner.ts), [`api/mcp`](src/app/api/mcp/route.ts) |
 
-The 3D shop is drawn live in the browser and goes into the video too. She leans in while the owner speaks, and her lips follow the words in nine Indian scripts. Phones without 3D get a drawn shop. [More on the shop](docs/3d-shop.md).
+The 3D shop is drawn live in the browser and goes into the video too. It fills with what the owner sells: name sarees, laddoos or phone repair, and the shelves, paint and awning change. She leans in while the owner speaks, and her lips follow the words in nine Indian scripts. Phones without 3D get a drawn shop. [More on the shop](docs/3d-shop.md).
 
 ## How it stays honest
 
@@ -97,7 +97,8 @@ Times are from the live site on a laptop, on 27 December 2026 unless a row says 
 | A dub into another language | 67 and 72 seconds, 2 dubs on 25 December |
 | Hearing in a loud shop | At 10 dB above the noise, every word that was right in a quiet room was still right. At 5 dB words go wrong. Computer-made voices and noise |
 | Spelling of the headline | In one talk about sarees, 7 of 14 headlines had a misspelt word before the spelling check, and none of 14 after it |
-| The code | 123 automated tests |
+| Picking the shop | 70 kinds of goods typed in several Indian languages and English, on 29 December: Sarvam 105B named the right shop for 66 in about a quarter of a second, and the other 4 got the general store |
+| The code | 125 automated tests |
 
 **On a real phone.** On 27 December a tester used the live site on an Android phone, finished a talk, saved the video and called it "very easy and interactive". They got stuck once: they tapped **Not right? Say it again** although the page had heard them correctly, and landed back on the old question. Now that note is smaller, **Answer** is the clear next step, and Shutter asks before it goes back. The page was made simpler on 29 December, after that test.
 

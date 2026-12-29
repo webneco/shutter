@@ -1,3 +1,4 @@
+import type { ShopKind } from "../shops";
 import type { Mood, Who, Word } from "../types";
 import { audioContext, toBuffer } from "../sound";
 import { drawCaption, drawFilm, drawShelves, drawShutter, FRAME, placeCustomer, shadeTop, type Fonts } from "./frame";
@@ -55,6 +56,8 @@ export class LiveShop {
   private source: AudioBufferSourceNode | null = null;
   private film: { film: Film; at: number; began: number | null } | null = null;
   private world: World | null = null;
+  /** The goods on the shelves, also for a 3D shop that is still on its way. */
+  private kind: ShopKind = "general";
   private actor = new Actor();
   private player: FilmPlayer | null = null;
   private pace = new Pace();
@@ -113,12 +116,19 @@ export class LiveShop {
   useWorld(world: World) {
     this.world = world;
     this.player = new FilmPlayer(world);
+    void this.stock(this.kind);
     if (this.home) return this.ready();
     // It loaded in the middle of a talk: she is where the drawn customer was.
     if (this.away < 0.5) {
       this.walk = ARRIVE_SECONDS;
       this.shot = SHOTS.hear;
     }
+  }
+
+  /** Fills the 3D shop with other goods. Without a network it stays as it is. The drawn shop is the same for all. */
+  async stock(kind: ShopKind) {
+    this.kind = kind;
+    await this.world?.stock(kind).catch(() => undefined);
   }
 
   /** Before the talk: today's customer waits across the street, behind a shutter that is nearly up. */

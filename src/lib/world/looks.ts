@@ -113,22 +113,40 @@ const PROJECT = /* glsl */ `
   void main() { vec4 w = modelMatrix * vec4(position, 1.0); at = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }
 `;
 
-/** Throws a rendered picture back onto a shape from where the camera stood. */
-export function plateLook(map: THREE.Texture, plate: Plate, light: { value: THREE.Color }, solid = false, stretch = false) {
+/** A rendered picture is shown as it is: its light is already in it. */
+export function plain(map: THREE.Texture): THREE.Texture {
   map.colorSpace = THREE.NoColorSpace;
   map.flipY = false;
   map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
   map.needsUpdate = true;
+  return map;
+}
+
+/**
+ * A picture on its way to becoming another one, when the goods in the shop change. `turned` runs from
+ * 0 to 1, and the pictures that change together share it.
+ */
+export type Turning = { map: { value: THREE.Texture }; next: { value: THREE.Texture }; turned: { value: number } };
+export const turning = (map: THREE.Texture, turned = { value: 0 }): Turning => ({ map: { value: map }, next: { value: map }, turned });
+
+/** Throws a rendered picture back onto a shape from where the camera stood. */
+export function plateLook(picture: THREE.Texture | Turning, plate: Plate, light: { value: THREE.Color }, solid = false, stretch = false) {
+  const { map, next, turned } = picture instanceof THREE.Texture ? turning(plain(picture)) : picture;
   return new THREE.ShaderMaterial({
-    uniforms: { map: { value: map }, from: { value: new THREE.Vector3(...plate.from) }, box: { value: new THREE.Vector3(plate.half, plate.up, plate.down) }, light },
+    uniforms: { map, next, turned, from: { value: new THREE.Vector3(...plate.from) }, box: { value: new THREE.Vector3(plate.half, plate.up, plate.down) }, light },
     vertexShader: PROJECT,
     fragmentShader: /* glsl */ `
-      uniform sampler2D map; uniform vec3 from, box, light; varying vec3 at;
+      uniform sampler2D map, next; uniform vec3 from, box, light; uniform float turned; varying vec3 at;
       void main() {
         vec3 d = at - from; vec2 slope = d.xy / -d.z;
         vec2 uv = vec2(slope.x / box.x * 0.5 + 0.5, (box.y - slope.y) / (box.y + box.z));
         ${stretch ? "" : "if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) discard;"}
-        vec4 c = texture2D(map, uv); if (c.a < 0.004) discard;
+        vec4 c = texture2D(map, uv);
+        if (turned > 0.0) {
+          vec4 n = texture2D(next, uv); vec4 both = mix(vec4(c.rgb * c.a, c.a), vec4(n.rgb * n.a, n.a), turned);
+          c = vec4(both.rgb / max(both.a, 0.004), both.a);
+        }
+        if (c.a < 0.004) discard;
         gl_FragColor = vec4(c.rgb * light, c.a);
       }`,
     transparent: !solid,
@@ -166,10 +184,13 @@ export function streetLook(map: THREE.Texture, soft: THREE.Texture, plate: Plate
   return look;
 }
 
+/** A colour the way the pictures hold it. */
+export const paint = (colour: string) => new THREE.Color(colour).convertLinearToSRGB();
+
 /** One flat colour in the shop's own light. */
-export function paintLook(colour: string, light: { value: THREE.Color }) {
+export function paintLook(colour: { value: THREE.Color }, light: { value: THREE.Color }) {
   return new THREE.ShaderMaterial({
-    uniforms: { colour: { value: new THREE.Color(colour).convertLinearToSRGB() }, light },
+    uniforms: { colour, light },
     vertexShader: `void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `uniform vec3 colour, light; void main() { gl_FragColor = vec4(colour * light, 1.0); }`,
     transparent: true,

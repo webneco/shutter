@@ -17,7 +17,8 @@ import { LiveShop, type Hello } from "@/lib/scene/live";
 import { openWorld } from "@/lib/world/open";
 import { RATE, guessWords, layOut, timeWords, type Film, type Spoken } from "@/lib/scene/timeline";
 import { SAMPLE } from "@/lib/sample";
-import { TalkError, askForCoach, askForPost, askForSubtitles, callCustomer, dub, fetchSample, liveCallReady, readCard, sayGoods, sendAnswer, sendTyped, sheGreets } from "@/lib/talk";
+import type { ShopKind } from "@/lib/shops";
+import { TalkError, askForCoach, askForPost, askForShop, askForSubtitles, callCustomer, dub, fetchSample, liveCallReady, readCard, sayGoods, sendAnswer, sendTyped, sheGreets } from "@/lib/talk";
 import { MAX_TYPED, readTyped } from "@/lib/typed";
 import { useBack } from "@/lib/back";
 import { ANSWERS, type Coach, type CustomerLine, type HookStyle, type Post, type TalkAnswered, type Voice, type Who } from "@/lib/types";
@@ -43,6 +44,10 @@ const plainName = (code: Language) => languageOf(code).native;
 
 /** Naming the goods takes a few seconds. */
 const MAX_SAY_MS = 9000;
+/** A pause this long while typing means the goods are named. */
+const TYPED_MS = 700;
+/** The sample opens without its own goods on the shelves when they take longer than this. */
+const SHELVES_MS = 2500;
 
 type Dub = { lines: Spoken[]; post: Post | null };
 
@@ -164,6 +169,9 @@ export function Shop() {
   /** The film starts by itself as soon as it can be shown. */
   const startFilm = useRef(false);
   const finishSay = useRef<() => void>(() => {});
+  /** Goods that already have their shop, and the goods the shelves are being filled for. */
+  const kinds = useRef(new Map<string, ShopKind>());
+  const filling = useRef("");
 
   const t = WORDS[tongue];
   const say = useCallback((key: keyof (typeof PROBLEMS)["en"]) => setProblem(PROBLEMS[tongue][key]), [tongue]);
@@ -174,6 +182,22 @@ export function Shop() {
   useEffect(() => {
     document.documentElement.lang = tongue;
   }, [tongue]);
+  /** Makes the shop look like one that sells these goods. Anything unclear gets the general store. */
+  const fillShop = useCallback(async (selling: string) => {
+    const what = selling.trim();
+    filling.current = what;
+    let kind = what.length < 2 ? "general" : kinds.current.get(what);
+    if (!kind) {
+      kind = await askForShop(what).catch(() => undefined);
+      if (kind) kinds.current.set(what, kind);
+    }
+    if (filling.current === what) await live.current?.stock(kind ?? "general");
+  }, []);
+  useEffect(() => {
+    const picked = !sells.trim() || items.some((i) => i.name === sells) || t.examples.some((e) => e === sells);
+    const soon = setTimeout(() => void fillShop(sells), picked ? 0 : TYPED_MS);
+    return () => clearTimeout(soon);
+  }, [sells, items, t.examples, fillShop]);
   // Her namaste in the chosen language. She greets with folded hands alone when it can't be had.
   useEffect(() => {
     if (hellos.current[language]) return;
@@ -333,9 +357,11 @@ export function Shop() {
     setView("today");
     setSample("wait");
     try {
+      const shelves = Promise.race([fillShop(SAMPLE.sells), new Promise((r) => setTimeout(r, SHELVES_MS))]);
       const { voices, state: signed, before: earlier } = await fetchSample();
       const spoken = await Promise.all(SAMPLE.lines.map((line, i) => aiSpoken(line.by, line, voices[i]!)));
       await loadFonts(fonts.current!, SAMPLE.lines.map((l) => l.text + l.english).join(" ") + SAMPLE.post.hook);
+      await shelves;
       if (mine !== visit.current) return;
       own.current = { sells, price, language };
       state.current = signed;
@@ -356,6 +382,7 @@ export function Shop() {
     } catch (error) {
       if (mine !== visit.current) return;
       setSample("");
+      void fillShop(sells);
       explain(error);
     }
   }
