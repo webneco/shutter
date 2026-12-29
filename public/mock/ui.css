@@ -5,7 +5,7 @@
 .ph button{cursor:pointer;border:0;background:none;padding:0}
 .ph p,.ph h2,.ph h3{margin:0}
 .ph :focus-visible,.web :focus-visible{outline:3px solid var(--teal-l);outline-offset:2px}
-.bg{position:absolute;inset:0;background:url(img/home.webp) 50% -92px/100% auto no-repeat #1b0d08;z-index:-1}
+.bg{position:absolute;inset:0;background:url(img/home.webp) 50% calc(100% - 39px)/100% auto no-repeat #1b0d08;z-index:-1}
 .bg.talk{background-image:url(img/talk.webp);background-position:50% -26px}
 .bg::after{content:"";position:absolute;inset:0;background:linear-gradient(rgb(12 8 5/.5),transparent 18%)}
 .top{position:absolute;inset:14px 14px auto;display:flex;align-items:center;gap:8px}
@@ -15,7 +15,7 @@
 .rd{flex:none;display:grid;place-items:center;height:44px;min-width:44px;border-radius:99px;background:rgb(23 16 11/.66)!important;color:#fff;font-weight:700!important;font-size:16px}
 .rd.w{padding:0 15px!important}
 /* the customer says which language she speaks */
-.bub{position:absolute;left:50%;top:222px;translate:-78% 0;display:flex;align-items:center;gap:7px;min-height:44px;padding:4px 14px 2px!important;background:#fff!important;color:var(--ink)!important;border-radius:16px;font-size:15px!important;box-shadow:0 6px 18px rgb(0 0 0/.35);white-space:nowrap}
+.bub{position:absolute;left:50%;bottom:514px;translate:-78% 0;display:flex;align-items:center;gap:7px;min-height:44px;padding:4px 14px 2px!important;background:#fff!important;color:var(--ink)!important;border-radius:16px;font-size:15px!important;box-shadow:0 6px 18px rgb(0 0 0/.35);white-space:nowrap}
 .bub b{font-size:17px}
 .bub::after{content:"";position:absolute;right:14px;bottom:-9px;border:10px solid transparent;border-top-color:#fff;border-bottom:0;border-right-width:3px}
 .sheet{position:absolute;inset:auto 0 0;background:var(--paper);color:var(--ink);border-radius:28px 28px 0 0;padding:20px 18px 0;box-shadow:0 -10px 34px rgb(0 0 0/.34)}
@@ -124,7 +124,7 @@
 .card .quiet{justify-content:flex-start;margin-left:-14px}
 .fr{position:relative;width:372px;height:650px;border-radius:32px;overflow:hidden;box-shadow:0 0 0 8px #0b0705,0 0 0 9px #4a3a2c,0 30px 80px rgb(0 0 0/.5);isolation:isolate}
 .fr .bg{background-position:50% 0}
-.fr .bub{top:300px}
+.fr .bub{top:300px;bottom:auto}
 .fr .vid{background-position:50% 0}
 .fr .hook{font-size:30px;top:26px}.fr .ai{top:119px}.fr .sub{top:142px}
 .fr .rail{display:none}.fr .pl{top:520px}
