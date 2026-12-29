@@ -17,6 +17,15 @@
   box-sizing: border-box;
 }
 
+/* It behaves like an app: no page bounce, no zoom on a double tap, no grey flash under a finger. */
+html {
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   background:
@@ -43,6 +52,30 @@ h2,
 h3,
 p {
   margin: 0;
+}
+
+button,
+label,
+summary,
+nav,
+canvas {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* A press is felt straight away. */
+@media (pointer: coarse) {
+  button:not(:disabled),
+  label:has(input[type="file"]),
+  a {
+    transition: scale 0.12s;
+  }
+  button:not(:disabled):active,
+  label:has(input[type="file"]):active,
+  a:active {
+    scale: 0.97;
+  }
 }
 
 :focus-visible {

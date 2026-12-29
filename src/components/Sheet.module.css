@@ -52,7 +52,7 @@
   font-weight: 800;
   cursor: pointer;
 }
-@media (min-width: 860px) {
+@media (min-width: 860px) and (min-height: 541px) {
   .scrim {
     display: none;
   }
@@ -65,5 +65,20 @@
     background: none;
     box-shadow: none;
     animation: none;
+  }
+}
+@media (min-width: 600px) and (max-width: 859px) and (min-height: 541px) {
+  .sheet {
+    padding-inline: max(1.125rem, 50vw - 18rem);
+  }
+}
+/* A phone held sideways: the sheet stands beside the video. */
+@media (min-width: 560px) and (max-height: 540px) and (orientation: landscape) {
+  .sheet {
+    inset: 0 0 0 auto;
+    width: 56%;
+    max-height: none;
+    padding-right: calc(1.125rem + env(safe-area-inset-right));
+    border-radius: 28px 0 0 28px;
   }
 }

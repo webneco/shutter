@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { checkCoworkConnector, type ListedTool } from "@/lib/cowork-check";
 import type { Kept } from "@/lib/days";
+import type { Install } from "@/lib/install";
 import type { Language } from "@/lib/languages";
 import { SHUTTER_URL } from "@/lib/link";
 import { doubtForTalk, REMINDER_CHANNELS, REMINDER_TIMES, reminderFor, type ReminderChannel, type ReminderTime } from "@/lib/reminder";
@@ -58,6 +59,7 @@ export function Week({
   kept,
   onKept,
   onUse,
+  install,
 }: {
   /** Null while another screen is open. */
   view: WeekView | null;
@@ -70,6 +72,7 @@ export function Week({
   kept: Kept | null;
   onKept: (kept: Kept) => void;
   onUse: (doubt: string) => void;
+  install: Install;
 }) {
   const t = WORDS[tongue];
   const [copied, setCopied] = useState<"" | "url" | "prompt">("");
@@ -207,6 +210,25 @@ export function Week({
           </span>
           <Icon name="next" />
         </button>
+        {install.how === "ask" && (
+          <button type="button" className={styles.row} onClick={install.ask}>
+            <Icon name="install" size={26} />
+            <span>
+              <b>{t.install}</b>
+              <small>{t.installWhy}</small>
+            </span>
+            <Icon name="next" />
+          </button>
+        )}
+        {install.how === "apple" && (
+          <p className={styles.row}>
+            <Icon name="install" size={26} />
+            <span>
+              <b>{t.install}</b>
+              <small>{t.installApple}</small>
+            </span>
+          </p>
+        )}
       </Page>
     );
   }

@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import type { Item } from "@/lib/card";
 import { startLiveCall, type LiveCall, type Said } from "@/lib/call";
 import { dayOf, loadKept, mark, noon, saveKept, type Kept } from "@/lib/days";
+import { useInstall } from "@/lib/install";
 import { LANGUAGES, languageOf, type Language } from "@/lib/languages";
 import { readPrefill } from "@/lib/link";
 import { shrink } from "@/lib/photo";
@@ -18,6 +19,7 @@ import { RATE, guessWords, layOut, timeWords, type Film, type Spoken } from "@/l
 import { SAMPLE } from "@/lib/sample";
 import { TalkError, askForCoach, askForPost, askForSubtitles, callCustomer, dub, fetchSample, liveCallReady, readCard, sayGoods, sendAnswer, sendTyped, sheGreets } from "@/lib/talk";
 import { MAX_TYPED, readTyped } from "@/lib/typed";
+import { useBack } from "@/lib/back";
 import { ANSWERS, type Coach, type CustomerLine, type HookStyle, type Post, type TalkAnswered, type Voice, type Who } from "@/lib/types";
 import { PROBLEMS, WORDS, type Tongue } from "@/lib/words";
 import { Days } from "./Days";
@@ -54,7 +56,8 @@ type Open = "" | "name" | "headline" | "captions" | "voices" | "made" | "after";
 
 type CallStage = "connecting" | "live" | "speaking" | "listening" | "ended";
 
-const wide = () => window.matchMedia("(min-width: 860px)").matches;
+/** A laptop, or a tablet on its side. The same line as in the style sheets. */
+const wide = () => window.matchMedia("(min-width: 860px) and (min-height: 541px)").matches;
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function readFonts(): Fonts {
@@ -202,6 +205,7 @@ export function Shop() {
     });
   }, []);
 
+  const install = useInstall();
   useEffect(() => setKept(loadKept()), []);
   function keep(days: Kept) {
     setKept(days);
@@ -798,6 +802,15 @@ export function Shop() {
     void live.current!.say(last.words, last.mood, last.samples).then(() => setPhase((p) => (p === "asking" ? "turn" : p)));
   }
 
+  /** One step back, the way the phone's own Back button moves through an app. */
+  function stepBack() {
+    if (open) setOpen(open === "after" && video ? "made" : "");
+    else if (phase === "call") leaveCall();
+    else if (phase !== "shut") closeShop();
+    else setView(view === "plan" || view === "remind" ? "week" : "today");
+  }
+  useBack(open !== "" || phase !== "shut" || view !== "today", stepBack);
+
   const talking = phase !== "shut" && phase !== "film" && phase !== "call";
   /** What was written down from the last answer, shown before it goes into the video. */
   const answered = phase === "turn" && lines.length > 2;
@@ -1168,6 +1181,7 @@ export function Shop() {
         kept={kept}
         onKept={keep}
         onUse={(doubt) => void openShop(sells, doubt)}
+        install={install}
       />
 
       {(talking || phase === "call") && (
