@@ -21,6 +21,7 @@ export type Video = { blob: Blob; name: string };
  */
 export async function makeVideo(film: Film, fonts: Fonts, world: World | null, onProgress: (done: number) => void): Promise<Video> {
   const media = await import("mediabunny");
+  world?.stocked();
   const audio = toBuffer(mix(film.segments, film.duration));
   let size = FRAME;
   if (typeof VideoEncoder === "undefined") return recordLive(film, fonts, world, audio, onProgress);

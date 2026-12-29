@@ -4,6 +4,7 @@ import { DUB_RATE, cutLines, joinLines } from "./dub";
 import type { Language } from "./languages";
 import type { Spoken } from "./scene/timeline";
 import type { Problem } from "./server/http";
+import type { ShopKind } from "./shops";
 import { cutOut, level, openSound, toWav } from "./sound";
 import type { Coach, DubLook, Post, SampleTalk, Subtitles, TalkAnswered, TalkStarted, Who } from "./types";
 
@@ -37,6 +38,14 @@ export const callCustomer = (sells: string, price: string, language: Language, w
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ sells, price: price || undefined, language, who, doubt: doubt || undefined }),
   });
+
+/** Which of the ready shops looks like the owner's goods. The shop can wait for it, but not for long. */
+export const askForShop = (sells: string) =>
+  send<{ shop: ShopKind }>("/api/shop", {
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sells }),
+    signal: AbortSignal.timeout(8000),
+  }).then((s) => s.shop);
 
 /** Her spoken namaste, the same for every shop. */
 export async function sheGreets(language: Language) {

@@ -62,7 +62,7 @@ flowchart LR
 
 | Sarvam product | Its part | Where |
 | --- | --- | --- |
-| Sarvam 105B | Thinks as the customer, writes the post, and puts an answer typed in English letters ("bill par likh doonga") into her script | [`customer.ts`](src/lib/server/customer.ts) |
+| Sarvam 105B | Thinks as the customer, writes the post, and puts an answer typed in English letters ("bill par likh doonga") into her script. It also picks which of seven 3D shops suits the goods | [`customer.ts`](src/lib/server/customer.ts), [`shop.ts`](src/lib/server/shop.ts) |
 | Sarvam Prism | Weighs every line and headline for sense, so the best one is used. When English is typed, it keeps the one of three tries that still says the same. A rule catches a made-up price; it can't catch a line that makes no sense | [`customer.ts`](src/lib/server/customer.ts) |
 | Bulbul | Her voice, acted with stage directions: confused, cross, a laugh, a sigh. It also reads a typed answer aloud | [`acting.ts`](src/lib/server/acting.ts) |
 | Saaras | Writes the owner's answer down, and times both voices for the captions | [`sarvam.ts`](src/lib/server/sarvam.ts) |
@@ -74,7 +74,7 @@ flowchart LR
 | Voice Agents | A live call with a customer who can cut in. A doubt she raised can become today's video | [`call.ts`](src/lib/call.ts) |
 | Cowork, with Managed Agents | Plans the week, changes the plan when the owner answers back, and sends the morning reminder through Shutter's own connector. [Setup and details](cowork/README.md) | [`planner.ts`](src/lib/server/planner.ts), [`api/mcp`](src/app/api/mcp/route.ts) |
 
-The 3D shop is drawn live in the browser and goes into the video too. She leans in while the owner speaks, and her lips follow the words in nine Indian scripts. Phones without 3D get a drawn shop. [More on the shop](docs/3d-shop.md).
+The 3D shop is drawn live in the browser and goes into the video too. It fills with what the owner sells: name sarees, laddoos or phone repair, and the shelves, paint and awning change. She leans in while the owner speaks, and her lips follow the words in nine Indian scripts. Phones without 3D get a drawn shop. [More on the shop](docs/3d-shop.md).
 
 ## How it stays honest
 

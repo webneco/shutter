@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import type { GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { Body } from "./actor";
-import { auntyLooks, bulbLook, cardLook, haloLook, paintLook, plateLook, rayLook, streetLook, type Pictures, type Plate } from "./looks";
+import type { ShopKind } from "../shops";
+import { auntyLooks, bulbLook, cardLook, haloLook, paint, paintLook, plain, plateLook, rayLook, streetLook, turning, type Pictures, type Plate, type Turning } from "./looks";
 import { POSES } from "./poses";
 
 /** Where the owner stands. Slopes say how much of the shop fits in the picture. */
@@ -62,6 +63,21 @@ const PLATES: Record<"street" | "awning" | "frame" | "counter" | "inside", Plate
   counter: { from: EYE, half: 0.66, up: -0.14, down: 0.7175 },
   inside: { from: [0, 1.6, 3.4], half: 0.46, up: 0.69, down: 0.69 },
 };
+/** The pictures that change with the goods. The street, the shutter and she are the same in every shop. */
+const GOODS = ["frame", "counter", "awning", "inside"] as const;
+type Goods = Record<(typeof GOODS)[number], Turning>;
+/** The wall above and beside the opening, in the colour its picture ends with. */
+const WALLS: Record<ShopKind, string> = {
+  general: "#1f7a68",
+  clothes: "#c58a36",
+  jewellery: "#7f1d2e",
+  sweets: "#c28286",
+  phones: "#2c6ea7",
+  tea: "#557b41",
+  bags: "#c86a32",
+};
+/** Seconds for one shop to become another. */
+const TURN = 0.7;
 /** What throws a shadow worth seeing. The rest only costs time. */
 const CASTS = /^(face|hair|pallu|arms|blouse|gajra|gold|bangle|earring)/;
 /** The top of the counter, in metres. */
@@ -110,11 +126,22 @@ export class World {
   private key = new THREE.DirectionalLight("#fff0dc", 2.1);
   private sun = new THREE.DirectionalLight("#ffe2b0", 2.6);
   private glow = new THREE.PointLight("#ffb45a", 0, 3, 1.6);
+  private goods!: Goods;
+  private turned = { value: 0 };
+  private wall = { value: paint(WALLS.general) };
+  /** The shop on show, the one asked for last, and the one the scene is turning into. */
+  private kind: ShopKind = "general";
+  private wanted: ShopKind = "general";
+  private coming: { kind: ShopKind; from: THREE.Color } | null = null;
+  private through = 0;
   private heard: number[] = [];
   private heardAt = -1;
   private count = 0;
 
-  private constructor(private renderer: THREE.WebGLRenderer) {
+  private constructor(
+    private renderer: THREE.WebGLRenderer,
+    private load: Loader,
+  ) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.92;
     renderer.shadowMap.enabled = true;
@@ -124,7 +151,7 @@ export class World {
   }
 
   static async build(renderer: THREE.WebGLRenderer, load: Loader): Promise<World> {
-    const world = new World(renderer);
+    const world = new World(renderer, load);
     const names = ["skin", "skin-normal", "skin-rough", "sari", "sari-metal", "hair", "hair-normal", "eye"] as const;
     const plates = ["street", "soft", "awning", "frame", "counter", "inside", "roller", "auto", "env"] as const;
     const [model, pictures, views] = await Promise.all([
@@ -188,18 +215,19 @@ export class World {
     add(wall(ACROSS, 9, ROAD, 8), this.street, -10);
     add(quad([-9, ROAD, ACROSS], [9, ROAD, ACROSS], [9, ROAD, -0.3], [-9, ROAD, -0.3]), this.street, -10);
     this.auto = add(new THREE.PlaneGeometry(3.2, 2), cardLook(views.auto!, light), 0);
-    add(wall(-0.95, 1.7, 1.4, 3), plateLook(views.awning!, PLATES.awning, light), 1);
+    this.goods = Object.fromEntries(GOODS.map((n) => [n, turning(plain(views[n]!), this.turned)])) as Goods;
+    add(wall(-0.95, 1.7, 1.4, 3), plateLook(this.goods.awning, PLATES.awning, light), 1);
     this.roller = add(new THREE.PlaneGeometry(1.5, 2.4375), cardLook(views.roller!, { value: new THREE.Color(1, 0.94, 0.86) }, { top: 2.4 }), 3);
-    const frame = plateLook(views.frame!, PLATES.frame, indoor);
+    const frame = plateLook(this.goods.frame, PLATES.frame, indoor);
     // Plain wall all round, where the frame's own picture ends.
-    const paint = paintLook("#1f7a68", indoor);
-    for (const s of [-1, 1]) add(quad([s * 0.88, 0.5, 0.15], [s * 1.5, 0.5, 0.15], [s * 1.5, 3, 0.15], [s * 0.88, 3, 0.15]), paint, 3.5);
-    add(wall(0.15, 1.5, 2.7, 3), paint, 3.5);
+    const painted = paintLook(this.wall, indoor);
+    for (const s of [-1, 1]) add(quad([s * 0.88, 0.5, 0.15], [s * 1.5, 0.5, 0.15], [s * 1.5, 3, 0.15], [s * 0.88, 3, 0.15]), painted, 3.5);
+    add(wall(0.15, 1.5, 2.7, 3), painted, 3.5);
     add(wall(0.16, 1.1, 0.6, 2.95), frame, 4);
 
-    const inside = plateLook(views.inside!, PLATES.inside, indoor, false, true);
+    const inside = plateLook(this.goods.inside, PLATES.inside, indoor, false, true);
     add(quad([-1.3, COUNTER, 0.98], [1.3, COUNTER, 0.98], [1.3, COUNTER, 0.295], [-1.3, COUNTER, 0.295]), inside, 5);
-    const counter = plateLook(views.counter!, PLATES.counter, indoor);
+    const counter = plateLook(this.goods.counter, PLATES.counter, indoor);
     add(quad([-1.3, COUNTER, 0.98], [1.3, COUNTER, 0.98], [1.3, COUNTER, 0.295], [-1.3, COUNTER, 0.295]), counter, 6);
     add(wall(0.45, 1.3, COUNTER, 1.4), counter, 7);
     // Soft shade under her hands.
@@ -260,6 +288,57 @@ export class World {
     this.scene.environment = maker.fromEquirectangular(env).texture;
     this.scene.environmentRotation.y = 0;
     maker.dispose();
+  }
+
+  /** Puts another shop's goods on the shelves. Only the pictures of the shop in use are loaded and kept. */
+  async stock(kind: ShopKind) {
+    if (kind === this.wanted) return;
+    this.wanted = kind;
+    // The shop on show was asked for again before another one had come.
+    if (kind === this.kind && !this.coming) return;
+    const pictures: THREE.Texture[] = [];
+    try {
+      for (const picture of await Promise.all(GOODS.map((n) => this.load.picture(kind === "general" ? n : `${kind}-${n}`)))) pictures.push(plain(picture));
+      for (const picture of pictures) {
+        // One at a time, so the shop doesn't stutter while they go to the graphics chip.
+        if (kind !== this.wanted) return pictures.forEach(drop);
+        this.renderer.initTexture(picture);
+        await new Promise((r) => setTimeout(r, 30));
+      }
+    } catch (error) {
+      // No network: the shop stays as it is, and can be asked for again.
+      pictures.forEach(drop);
+      if (this.wanted === kind) this.wanted = this.coming?.kind ?? this.kind;
+      throw error;
+    }
+    if (kind !== this.wanted) return pictures.forEach(drop);
+    this.stocked();
+    GOODS.forEach((n, i) => (this.goods[n].next.value = pictures[i]!));
+    this.coming = { kind, from: this.wall.value.clone() };
+    this.through = 0;
+  }
+
+  /** Ends the change from one shop to another at once, so a video never opens halfway through it. */
+  stocked() {
+    if (!this.coming) return;
+    const { kind } = this.coming;
+    for (const { map, next } of Object.values(this.goods)) {
+      drop(map.value);
+      map.value = next.value;
+    }
+    this.wall.value.copy(paint(WALLS[kind]));
+    this.turned.value = 0;
+    this.kind = kind;
+    this.coming = null;
+  }
+
+  private turn(dt: number) {
+    if (!this.coming) return;
+    this.through = Math.min(1, this.through + dt / TURN);
+    const eased = this.through * this.through * (3 - 2 * this.through);
+    this.turned.value = Math.max(0.001, eased);
+    this.wall.value.copy(this.coming.from).lerp(paint(WALLS[this.coming.kind]), eased);
+    if (this.through === 1) this.stocked();
   }
 
   /** Puts her body the way the actor wants it. */
@@ -331,6 +410,7 @@ export class World {
     const size = this.renderer.getSize(new THREE.Vector2());
     if (size.x !== width || size.y !== height) this.renderer.setSize(width, height, false);
 
+    this.turn(dt);
     if (body) this.stand(body, dt);
     this.aunty.visible = !!body && !view.empty;
     this.set.visible = !view.alone;
@@ -422,6 +502,12 @@ export class World {
   dispose() {
     this.renderer.dispose();
   }
+}
+
+/** Frees a picture on the graphics chip and in memory. */
+function drop(picture: THREE.Texture) {
+  picture.dispose();
+  (picture.image as Partial<ImageBitmap> | null)?.close?.();
 }
 
 const q = new THREE.Quaternion();
