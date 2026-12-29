@@ -42,7 +42,7 @@ export const WEEK_PLANNER = new AgentSpec({
 
 The first message gives you the goods, the language and the seven dates.
 1. Search the web for the festivals and national holidays in India that fall between Day 1 and three weeks after it, and check the date of each one you use. Also look at whether the season matters for these goods now. Mention weddings only if your search shows wedding dates in those weeks. Two or three searches are enough.
-2. Give each of the seven days one different doubt that a real buyer of these goods raises at the counter: quality, price, durability, trust, freshness, fit, after-sales care, or whatever suits the goods. For two to four of the days, pick a coming festival that people really buy these goods for, and let the doubt be one that such a buyer has. Name the festival in that doubt if it sounds natural. The other days are ordinary days.
+2. Give each of the seven days one different practical doubt that a real buyer of exactly these goods needs cleared before paying: whether it suits daily use, size or fit, washing or storing, how long it stays good, what is in it and how to check that, when it will be ready, exchange or repair, or whatever suits the goods. Nothing vague that would fit any shop. For two to four of the days, pick a coming festival that people really buy these goods for, and let the doubt be one that such a buyer has. Name the festival in that doubt if it sounds natural. The other days are ordinary days.
 
 Your answer:
 - "note": one short sentence to the owner saying what this week is planned around. If nothing useful is coming up, say it is an ordinary week.

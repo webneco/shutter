@@ -161,7 +161,7 @@ describe("the line she speaks", () => {
       if (url.endsWith("/v2/systemone")) return judged();
       if (url.endsWith("/text-to-speech")) return Response.json({ audios: ["AAAA"] });
       if (url.endsWith("/speech-to-text")) return Response.json({ transcript: "" });
-      const lines = drafts.map((line) => ({ complaint: "", line, mood: "doubt" }));
+      const lines = drafts.map((line) => ({ need: "", line, mood: "doubt" }));
       return Response.json({ choices: [{ message: { content: JSON.stringify({ lines }) } }] });
     });
 

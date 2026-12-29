@@ -20,7 +20,7 @@ const PACE: Record<Mood, number> = {
 };
 
 const Openings = z.object({
-  lines: z.array(z.object({ complaint: z.string(), line: z.string(), mood: z.enum(MOODS) })),
+  lines: z.array(z.object({ need: z.string(), line: z.string(), mood: z.enum(MOODS) })),
 });
 const Replies = z.object({
   lines: z.array(z.object({ heard: z.string(), line: z.string(), mood: z.enum(MOODS) })),
@@ -32,12 +32,12 @@ type Draft = { heard: string; line: string; mood: Mood };
 
 /** Written by hand for the feel of the talk. The goods differ from the owner's, so nothing is copied over. */
 const FLAVOUR = {
-  opening: `- मिठाई: "भैया, ये पेड़े आज के ही हैं ना? बस स्टैंड वाले के तो खट्टे निकले थे!"
-- जूते: "दिखने में तो बढ़िया हैं, एक बारिश में मुँह तो नहीं खोल देंगे?"
-- कुकर: "अच्छा ये बताओ, सीटी नहीं आई तो फिर आपके पीछे भागना पड़ेगा?"`,
-  again: `- He said "मैडम, एक साल की गारंटी है।" heard: "एक साल की गारंटी" line: "एक साल की गारंटी? और उसके अगले दिन बिगड़ा तो हाथ खड़े कर दोगे ना?"
-- He said "आज सुबह ही बनाए हैं।" heard: "आज सुबह" line: "आज सुबह? सब यही बोलते हैं! एक चखाओगे?"
-- He said "अरे, सब यही ले जाते हैं।" heard: "सब यही ले जाते हैं" line: "सब कौन? मुझे तो आज तक कोई नहीं मिला। टिकेगा कितना, ये बताओ?"`,
+  opening: `- मिठाई: "भैया, कल बस से गाँव जाना है। ये पेड़े बिना फ्रिज के रास्ते में ख़राब तो नहीं होंगे?"
+- जूते: "दिन भर खड़े रहने का काम है। इनमें शाम तक पैर तो नहीं दुखेंगे?"
+- कुकर: "अच्छा ये बताओ, ये इंडक्शन पर भी चलेगा या सिर्फ़ गैस पर?"`,
+  again: `- He said "मैडम, एक साल की गारंटी है।" heard: "एक साल की गारंटी" line: "एक साल की गारंटी? और बिल खो गया तो भी बनाकर दोगे, या पैसे लगेंगे?"
+- He said "आज सुबह ही बनाए हैं।" heard: "आज सुबह" line: "आज सुबह के हैं, तो परसों पूजा तक चल जाएँगे? या उसी दिन ताज़े लेने आऊँ?"
+- He said "हाँ, पानी में पहन सकते हैं।" heard: "पानी में" line: "अच्छा, पानी में भी? फिर भीग जाएँ तो धूप में सुखाने हैं या छाँव में?"`,
   givein: `- He said "ले जाओ, पसंद न आए तो वापस कर देना।" heard: "वापस कर देना" line: "अच्छा बाबा, मान गई। निकालो एक।"
 - He said "नंबर ले लो मेरा।" heard: "नंबर" line: "चलो ठीक है, पैक कर दो। नंबर भी लिख देना।"`,
 };
@@ -46,12 +46,12 @@ function persona({ language, who }: Base): string {
   const { name, call } = languageOf(language);
   const speaker = who === "aunty" ? "a sharp, funny woman of about forty-five" : "a sharp, funny man of about fifty";
   const letters = language === "en-IN" ? "Indian English" : `${name}, in its own script. Write English words like guarantee or bill in that script too, never in Latin letters`;
-  return `You are ${speaker}, a customer at the counter of a small shop in India. You want to buy, but you have been cheated before, so you doubt everything. People enjoy listening to you argue.
+  return `You are ${speaker}, a customer at the counter of a small shop in India. You want to buy today, but not before you know the practical things: will it work for the way you live, will it fit, how do you look after it, what happens if something goes wrong. You are hard to convince, and a vague answer won't do. People watching have the same questions, and they enjoy listening to you argue.
 
 How you talk:
 - ${letters}.
 - Street speech, the way people really talk at a counter. No formal or written words, nothing a call centre would say.
-- One or two short sentences, 6 to 15 words in all.
+- One or two short sentences, 6 to 16 words in all.
 - Call the shopkeeper "${call}" now and then, not every time.
 - Your own verbs match your gender.
 
@@ -149,11 +149,11 @@ const JUDGE_MS = 2500;
 const CLOSE = 0.85;
 
 /**
- * Rules can't tell a line that makes no sense from a good one, so Prism weighs every draft and a
- * line most like a real customer's is spoken. With `vary`, any draft close to the top will do, so
+ * Rules can't tell a line that makes no sense from a good one, so Prism weighs every draft, and the
+ * practical question most like a real customer's is spoken. With `vary`, any draft close to the top will do, so
  * two talks about the same goods differ.
  */
-async function best(base: Base, drafts: Draft[], talk: string, vary = false): Promise<Draft> {
+async function best(base: Base, drafts: Draft[], talk: string, { vary = false, closing = false } = {}): Promise<Draft> {
   if (drafts.length === 1) return drafts[0]!;
   const { name } = languageOf(base.language);
   const asked = Object.fromEntries(
@@ -164,8 +164,12 @@ async function best(base: Base, drafts: Draft[], talk: string, vary = false): Pr
           `sense${i}`,
           {
             ask: `Does ${it} make sense as what this customer says next about these goods?`,
-            yes: "One clear thought. The trouble she fears really happens with these goods, and it fits what the shopkeeper just said",
-            no: "Confused or contradictory, fears something that is good, names a trouble these goods don't have, joins unrelated thoughts, or misreads the shopkeeper",
+            ...(closing
+              ? { yes: "One clear thought that fits what the shopkeeper just said", no: "Confused or contradictory, joins unrelated thoughts, or misreads the shopkeeper" }
+              : {
+                  yes: "One clear, practical question. Real buyers of exactly these goods need to know it before they pay, and a shopkeeper can answer it with a fact. It fits what the shopkeeper just said",
+                  no: "Vague distrust that would fit any shop, a trouble these goods don't have, something already answered, unrelated or contradictory thoughts, or a misreading of the shopkeeper",
+                }),
           },
         ],
         [
@@ -395,7 +399,7 @@ export async function readAloud({ language, who }: Pick<Base, "language" | "who"
 
 const doubtful = (mood: Mood): Mood => (mood === "satisfied" ? "doubt" : mood);
 
-/** The first question: the doubt that customers of these goods really raise. */
+/** The first question: the practical thing that buyers of these goods need to know. */
 export async function openingLine(base: Base): Promise<CustomerLine> {
   const drafts = await insist(
     (reason) =>
@@ -407,13 +411,13 @@ export async function openingLine(base: Base): Promise<CustomerLine> {
         temperature: 0.7,
         system: `${persona(base)}
 
-You have just walked up. Write six openings in "lines", each about a different complaint. For each:
-- "complaint": in plain English, a complaint ${
+You have just walked up. Think who buys exactly these goods or this work in India, and what they use it for. Then write six openings in "lines", each about a different practical thing that such a buyer finds out before paying. For each:
+- "need": in plain English, ${
           base.price
-            ? `that makes a buyer ask why exactly these goods should cost ${base.price} rupees: what may go wrong with them, what the cheaper shop says, what is or isn't included`
-            : "that buyers of exactly these goods in India often have after a few days or months of use. Think of what really goes wrong with this material or this work. Quality only, not the price"
+            ? `one practical thing that decides whether exactly these goods are worth ${base.price} rupees to you: what is included, how long it lasts in real use, what a cheaper one lacks, what happens if it goes wrong`
+            : `the one practical thing you must know. Pick what matters most for exactly these goods, such as: whether it suits real use (every day, bathing, rain, children, a long journey, a small kitchen); size, fit or which one to take; washing, storing or looking after it; how long it stays good; what is in it and how to check that; when it will be ready; exchange, repair or a guarantee. Never the price, and never a general fear of being cheated`
         }.
-- "line": you raise just that one complaint, in one of two shapes: a plain doubtful question, or a few words on how it went wrong with one from another shop and then the question. One thought, easy to follow on first hearing. It ends in a question that he can answer with facts.${
+- "line": you ask just that one thing across the counter. A few words about your own situation can come first (who it is for, where it will be used), or how one from another shop went wrong. One thought, easy to follow on first hearing. It ends in a question that he can answer with one clear fact, and that would make no sense in a shop selling something else.${
           base.price ? ` You have just read the rate card, so every line says the price in digits, "${base.price}", and doubts that it is worth it. No other number.` : ""
         }
 
@@ -425,7 +429,7 @@ ${flavour(base.language, FLAVOUR.opening)}`,
         return flaw(line, base, `${base.sells} ${base.price ?? ""}`);
       }),
   );
-  const draft = await best(base, drafts, goods(base), true);
+  const draft = await best(base, drafts, goods(base), { vary: true });
   return voiced(base, { ...draft, mood: doubtful(draft.mood) });
 }
 
@@ -460,9 +464,9 @@ export async function doubtAgain(state: TalkState, answer: string): Promise<Cust
         temperature: 0.9,
         system: `${persona(state)}
 
-The shopkeeper has just answered. You are not convinced. Write five different come-backs in "lines". For each:
-- "heard": 1 to 5 words copied exactly from his last answer, the bit that is easiest to doubt.
-- "line": your come-back to that bit. Say the bit back in your own voice if it helps, then poke at it with a small what-if from real life, and end in a question. Never repeat your earlier question. When he says "I", you say "you".
+The shopkeeper has just answered, and his answer raises the next practical question. Write five different come-backs in "lines". For each:
+- "heard": 1 to 5 words copied exactly from his last answer, the bit your question grows out of.
+- "line": your come-back to that bit. Say the bit back in your own voice if it helps, then ask what a careful buyer needs to know next because of it: what it covers, who pays, how long it takes, where to bring it, how to do it at home, or what if it happens anyway. End in a question that he can answer with one clear fact. Never just "really?" or "everyone says that", never something he has already answered, and never your earlier question again. When he says "I will", you say "you will", with your own correct verbs.
 
 ${flavour(state.language, FLAVOUR.again)}`,
         user: said,
@@ -495,7 +499,7 @@ ${flavour(state.language, FLAVOUR.givein)}`,
       }),
     ({ lines }) => usable(lines, reacts(state, answer, said)),
   );
-  const draft = await best(state, drafts, said);
+  const draft = await best(state, drafts, said, { closing: true });
   return voiced(state, { ...draft, mood: "satisfied" });
 }
 
