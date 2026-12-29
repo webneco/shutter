@@ -25,6 +25,10 @@ const Openings = z.object({
 const Replies = z.object({
   lines: z.array(z.object({ heard: z.string(), line: z.string(), mood: z.enum(MOODS) })),
 });
+/** `open` makes the model work out what he hasn't said yet before it writes her line. */
+const ComeBacks = z.object({
+  lines: z.array(z.object({ heard: z.string(), open: z.string(), line: z.string(), mood: z.enum(MOODS) })),
+});
 const PostShape = z.object({ hook: z.string(), caption: z.string() });
 
 export type Base = Pick<TalkState, "sells" | "price" | "language" | "who">;
@@ -32,12 +36,12 @@ type Draft = { heard: string; line: string; mood: Mood };
 
 /** Written by hand for the feel of the talk. The goods differ from the owner's, so nothing is copied over. */
 const FLAVOUR = {
-  opening: `- मिठाई: "भैया, कल बस से गाँव जाना है। ये पेड़े बिना फ्रिज के रास्ते में ख़राब तो नहीं होंगे?"
+  opening: `- छाता: "भैया, तेज़ हवा में खोलूँ तो ये उलट तो नहीं जाएगा?"
 - जूते: "दिन भर खड़े रहने का काम है। इनमें शाम तक पैर तो नहीं दुखेंगे?"
 - कुकर: "अच्छा ये बताओ, ये इंडक्शन पर भी चलेगा या सिर्फ़ गैस पर?"`,
   again: `- He said "मैडम, एक साल की गारंटी है।" heard: "एक साल की गारंटी" line: "एक साल की गारंटी? और बिल खो गया तो भी बनाकर दोगे, या पैसे लगेंगे?"
-- He said "आज सुबह ही बनाए हैं।" heard: "आज सुबह" line: "आज सुबह के हैं, तो परसों पूजा तक चल जाएँगे? या उसी दिन ताज़े लेने आऊँ?"
-- He said "हाँ, पानी में पहन सकते हैं।" heard: "पानी में" line: "अच्छा, पानी में भी? फिर भीग जाएँ तो धूप में सुखाने हैं या छाँव में?"`,
+- He said "परसों तक सिलकर दे दूँगा।" heard: "परसों तक" line: "परसों तक? शादी उसी शाम को है। फ़िटिंग ठीक न बैठी तो उसी दिन सही कर दोगे?"
+- He said "हाँ, इंडक्शन पर भी चलेगा।" heard: "इंडक्शन पर भी" line: "अच्छा, इंडक्शन पर भी? और इसका रबर ढीला हो गया तो नया यहीं मिलेगा?"`,
   givein: `- He said "ले जाओ, पसंद न आए तो वापस कर देना।" heard: "वापस कर देना" line: "अच्छा बाबा, मान गई। निकालो एक।"
 - He said "नंबर ले लो मेरा।" heard: "नंबर" line: "चलो ठीक है, पैक कर दो। नंबर भी लिख देना।"`,
 };
@@ -51,7 +55,7 @@ function persona({ language, who }: Base): string {
 How you talk:
 - ${letters}.
 - Street speech, the way people really talk at a counter. No formal or written words, nothing a call centre would say.
-- One or two short sentences, 6 to 16 words in all.
+- One or two short sentences, 6 to 16 words in all, with one question, never the same thing asked twice.
 - Call the shopkeeper "${call}" now and then, not every time.
 - Your own verbs match your gender.
 
@@ -154,7 +158,7 @@ const CLOSE = 0.85;
  * practical question most like a real customer's is spoken. With `vary`, any draft close to the top will do, so
  * two talks about the same goods differ.
  */
-async function best(base: Base, drafts: Draft[], talk: string, { vary = false, closing = false } = {}): Promise<Draft> {
+async function best(base: Base, drafts: Draft[], talk: string, { vary = false, closing = false, answered = false } = {}): Promise<Draft> {
   if (drafts.length === 1) return drafts[0]!;
   const { name } = languageOf(base.language);
   const asked = Object.fromEntries(
@@ -181,12 +185,24 @@ async function best(base: Base, drafts: Draft[], talk: string, { vary = false, c
             no: "Stiff, translated from English, broken grammar, or the wrong gender on the customer's own verbs",
           },
         ],
+        ...(answered
+          ? [
+              [
+                `open${i}`,
+                {
+                  ask: `Is what ${it} asks still open after the shopkeeper's answer?`,
+                  yes: "He has not said it yet, so his next answer will tell her something new",
+                  no: "He has already said it in this talk, in these or in other words",
+                },
+              ],
+            ]
+          : []),
       ];
     }),
   );
   try {
     const said = await judge({ talk, drafts: Object.fromEntries(drafts.map(({ line }, i) => [`draft ${i + 1}`, line])) }, asked, JUDGE_MS);
-    const weighed = drafts.map((draft, i) => ({ draft, weight: said[`sense${i}`]! * said[`real${i}`]! })).sort((a, b) => b.weight - a.weight);
+    const weighed = drafts.map((draft, i) => ({ draft, weight: said[`sense${i}`]! * said[`real${i}`]! * (answered ? said[`open${i}`]! : 1) })).sort((a, b) => b.weight - a.weight);
     console.info("judged", weighed.map(({ weight }) => weight.toFixed(2)).join(" "));
     const top = weighed.filter(({ weight }) => weight >= weighed[0]!.weight * CLOSE);
     return (vary ? top[Math.floor(Math.random() * top.length)]! : weighed[0]!).draft;
@@ -460,20 +476,21 @@ export async function doubtAgain(state: TalkState, answer: string): Promise<Cust
       think({
         reason,
         name: "come_back",
-        schema: Replies,
+        schema: ComeBacks,
         temperature: 0.9,
         system: `${persona(state)}
 
-The shopkeeper has just answered, and his answer raises the next practical question. Write five different come-backs in "lines". For each:
+The shopkeeper has just answered, and his answer raises the next practical question. Write four different come-backs in "lines". For each:
 - "heard": 1 to 5 words copied exactly from his last answer, the bit your question grows out of.
-- "line": your come-back to that bit. Say the bit back in your own voice if it helps, then ask what a careful buyer needs to know next because of it: what it covers, who pays, how long it takes, where to bring it, how to do it at home, or what if it happens anyway. End in a question that he can answer with one clear fact. Never just "really?" or "everyone says that", never something he has already answered, and never your earlier question again. When he says "I will", you say "you will", with your own correct verbs.
+- "open": in plain English, one practical thing about that bit that he has not told you yet, not even in other words: what it covers, how long it takes, where to bring it, how to do it at home, what if it happens anyway, what you must keep with you.
+- "line": you ask just that. Say the bit back in your own voice if it helps, then one question that he can answer with one clear fact. Don't ask what he has just told you, don't ask your earlier question again, and never only "really?" or "everyone says that". When he says "I will", you say "you will", with your own correct verbs.
 
 ${flavour(state.language, FLAVOUR.again)}`,
         user: said,
       }),
     ({ lines }) => usable(lines, reacts(state, answer, said)),
   );
-  const draft = await best(state, drafts, said);
+  const draft = await best(state, drafts, said, { answered: true });
   return voiced(state, { ...draft, mood: doubtful(draft.mood) });
 }
 

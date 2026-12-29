@@ -16,7 +16,7 @@ const comeBack = "मुफ़्त में पॉलिश? और दुक
 let sent: { path: string; body: unknown }[];
 
 const replies: Record<string, unknown> = {
-  come_back: { lines: [{ heard: "मुफ़्त में पॉलिश", line: comeBack, mood: "annoyed" }] },
+  come_back: { lines: [{ heard: "मुफ़्त में पॉलिश", open: "who does it when the shop is shut", line: comeBack, mood: "annoyed" }] },
   rewrite: { line: written },
 };
 type Asked = { messages: { content: string }[]; response_format: { json_schema: { name: string } } };
