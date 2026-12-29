@@ -99,7 +99,7 @@ Times are from the live site on a laptop, on 27 December 2026 unless a row says 
 | A dub into another language | 67 and 72 seconds, 2 dubs on 25 December |
 | Hearing in a loud shop | At 10 dB above the noise, every word that was right in a quiet room was still right. At 5 dB words go wrong. Computer-made voices and noise |
 | Spelling of the headline | In one talk about sarees, 7 of 14 headlines had a misspelt word before the spelling check, and none of 14 after it |
-| Picking the shop | 70 kinds of goods typed in several Indian languages and English, on 29 December: Sarvam 105B named the right shop for 66 in about a quarter of a second, and the other 4 got the general store |
+| Picking the shop | 70 kinds of goods typed in several Indian languages and English, on 29 December: Sarvam 105B named the right shop for 66 in about a quarter of a second, and the other 4 got the general store. Those 4 were then added to its list, and the live site gets them right |
 | The code | 125 automated tests |
 
 **On a real phone.** On 27 December a tester used the live site on an Android phone, finished a talk, saved the video and called it "very easy and interactive". They got stuck once: they tapped **Not right? Say it again** although the page had heard them correctly, and landed back on the old question. Now that note is smaller, **Answer** is the clear next step, and Shutter asks before it goes back. The page was made simpler on 29 December, after that test.
