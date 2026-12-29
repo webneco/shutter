@@ -48,6 +48,8 @@ const MAX_SAY_MS = 9000;
 const TYPED_MS = 700;
 /** The sample opens without its own goods on the shelves when they take longer than this. */
 const SHELVES_MS = 2500;
+const SHOP_TRIES = 5;
+const SHOP_REST_MS = 1500;
 
 type Dub = { lines: Spoken[]; post: Post | null };
 
@@ -187,10 +189,16 @@ export function Shop() {
     const what = selling.trim();
     filling.current = what;
     let kind = what.length < 2 ? "general" : kinds.current.get(what);
-    if (!kind) {
+    // On a weak connection the general store stands in while the page asks again.
+    for (let tries = 0; !kind && tries < SHOP_TRIES; tries++) {
+      if (tries) {
+        void live.current?.stock("general");
+        await new Promise((r) => setTimeout(r, SHOP_REST_MS));
+      }
+      if (filling.current !== what) return;
       kind = await askForShop(what).catch(() => undefined);
-      if (kind) kinds.current.set(what, kind);
     }
+    if (kind) kinds.current.set(what, kind);
     if (filling.current === what) await live.current?.stock(kind ?? "general");
   }, []);
   useEffect(() => {
