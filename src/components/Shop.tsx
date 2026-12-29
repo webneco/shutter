@@ -986,10 +986,11 @@ export function Shop() {
                 ))}
               </select>
             </div>
-            <button className={styles.main} disabled={reading || saying !== ""}>
+            <button aria-describedby="open-how" className={styles.main} disabled={reading || saying !== ""}>
               <Icon name="up" size={26} />
               {t.open}
             </button>
+            <p id="open-how" className={styles.how}>{t.openHow}</p>
             <button type="button" className={styles.watch} disabled={sample === "wait" || reading || saying !== ""} onClick={() => void openSample(true)}>
               <Icon name="play" />
               <b>{sample === "wait" ? t.sampleWait : t.sample}</b>

@@ -232,6 +232,13 @@
 .main:disabled {
   cursor: progress;
 }
+/* The two ways to answer, said before she walks in. The top margin clears the button's shadow. */
+.how {
+  margin: 0.875rem 0 0;
+  color: var(--ink);
+  font-size: 1rem;
+  text-align: center;
+}
 /* Under the big button: what a finished talk looks like, for anyone who can't speak just now. */
 .watch {
   display: grid;
