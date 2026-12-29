@@ -23,7 +23,7 @@ const STYLE_NOTES: Record<HookStyle, string> = {
 const tidy = (line: string) => line.trim().replace(/\s+/g, " ");
 
 function talkOf(state: TalkState): string {
-  const goods = `Goods: ${state.sells}${state.price ? `, ${state.price} rupees on the rate card` : ""}`;
+  const goods = `Goods: ${state.sells}${state.named ? ` (${state.named})` : ""}${state.price ? `, ${state.price} rupees on the rate card` : ""}`;
   return [goods, ...state.turns.flatMap((t) => [`Customer: ${t.asked}`, `Shopkeeper: ${t.answered}`]), `Customer: ${state.asked}`].join("\n");
 }
 
@@ -37,7 +37,7 @@ export async function reelCoach(state: TalkState, video: Language = state.langua
   const spoken = languageOf(state.language).name;
   const shown = languageOf(video).name;
   const said = talkOf(state);
-  const known = { goods: state.sells, said };
+  const known = { goods: state.named ?? state.sells, said };
   const draft = await coach({
     schema: Draft,
     temperature: 0.6,

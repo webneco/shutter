@@ -162,13 +162,19 @@ describe("the line she speaks", () => {
       if (url.endsWith("/text-to-speech")) return Response.json({ audios: ["AAAA"] });
       if (url.endsWith("/speech-to-text")) return Response.json({ transcript: "" });
       const lines = drafts.map((line) => ({ need: "", line, mood: "doubt" }));
-      return Response.json({ choices: [{ message: { content: JSON.stringify({ lines }) } }] });
+      return Response.json({ choices: [{ message: { content: JSON.stringify({ goods: "कुर्ती", lines }) } }] });
     });
 
   it("is the draft judged most like a real customer's", async () => {
     const noul = (n: number) => ({ type: "noul", noul: n });
     reply(() => Response.json({ answers: { sense0: noul(0.1), real0: noul(0.9), sense1: noul(0.9), real1: noul(0.8) } }));
     expect((await openingLine(base)).text).toBe(drafts[1]);
+  });
+  it("comes with the name a shop has for goods typed in English", async () => {
+    reply(() => new Response("{}", { status: 500 }));
+    expect((await openingLine({ ...base, sells: "Cotton kurti" })).named).toBe("कुर्ती");
+    expect((await openingLine(base)).named).toBeUndefined();
+    expect((await openingLine({ ...base, sells: "Cotton kurti", language: "en-IN" }).catch(() => ({ named: undefined }))).named).toBeUndefined();
   });
   it("is still spoken when the judge is away", async () => {
     reply(() => new Response("{}", { status: 500 }));

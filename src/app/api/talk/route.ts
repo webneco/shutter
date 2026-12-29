@@ -3,7 +3,7 @@ import { z } from "zod";
 import { PRICE } from "@/lib/card";
 import { LANGUAGE_CODES } from "@/lib/languages";
 import { withinBudget } from "@/lib/server/budget";
-import { chosenOpening, openingLine } from "@/lib/server/customer";
+import { type Base, chosenOpening, nameGoods, openingLine } from "@/lib/server/customer";
 import { fail, failFrom, missingKey, tooMany } from "@/lib/server/http";
 import { seal } from "@/lib/server/state";
 import type { TalkStarted } from "@/lib/types";
@@ -19,6 +19,12 @@ const Body = z.object({
   doubt: z.string().trim().min(4).max(120).optional(),
 });
 
+/** Her question is already written, so the goods are named while she is given her voice. */
+async function chosen(base: Base, doubt: string) {
+  const [line, named] = await Promise.all([chosenOpening(base, doubt), nameGoods(base).catch(() => undefined)]);
+  return { ...line, named };
+}
+
 /** A customer walks in and asks the first question. */
 export async function POST(request: Request) {
   const noKey = missingKey();
@@ -29,8 +35,8 @@ export async function POST(request: Request) {
   try {
     if (!(await withinBudget("talk"))) return fail("day_full", 429);
     const { doubt, ...base } = body.data;
-    const line = doubt ? await chosenOpening(base, doubt) : await openingLine(base);
-    const state = seal({ ...base, turns: [], asked: line.text, at: Date.now() });
+    const { named, ...line } = doubt ? await chosen(base, doubt) : await openingLine(base);
+    const state = seal({ ...base, named, turns: [], asked: line.text, at: Date.now() });
     return NextResponse.json({ line, who: body.data.who, state } satisfies TalkStarted, {
       headers: { "Cache-Control": "no-store" },
     });

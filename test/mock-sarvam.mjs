@@ -6,10 +6,11 @@ import { createServer } from "node:http";
 
 const ANSWER = "नहीं मैडम ये असली चांदी है काली पड़े तो मुफ़्त में पॉलिश कर दूँगा";
 const REPLIES = {
-  opening: { lines: [{ need: "whether it turns black", line: "भैया, ये चांदी काली तो नहीं पड़ेगी ना?", mood: "doubt" }] },
+  opening: { goods: "चांदी की पायल", lines: [{ need: "whether it turns black", line: "भैया, ये चांदी काली तो नहीं पड़ेगी ना?", mood: "doubt" }] },
   come_back: { lines: [{ heard: "मुफ़्त में पॉलिश", open: "who does it when the shop is shut", line: "मुफ़्त में पॉलिश? और दुकान बंद मिली तो किसे पकड़ूँगी?", mood: "annoyed" }] },
   give_in: { lines: [{ heard: "असली चांदी है", line: "चलो ठीक है, दिखाओ ज़रा।", mood: "satisfied" }] },
   subtitles: Object.fromEntries(["Brother, this silver won't turn black, will it?", "No madam, it is real silver. If it turns black I will polish it for free.", "Polish for free? And if the shop is shut, who do I catch?", "No madam, it is real silver. If it turns black I will polish it for free.", "Fine, show me."].map((line, i) => [`subtitle${i + 1}`, { means: "-", english: line }])),
+  goods: { goods: "चांदी की पायल" },
   rewrite: { line: ANSWER },
   post: { hook: "चांदी काली पड़ेगी?", caption: "असली चांदी है। काली पड़े तो मुफ़्त में पॉलिश।\n#चांदी #पायल #दुकान" },
 };
