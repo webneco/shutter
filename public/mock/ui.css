@@ -128,3 +128,6 @@
 .fr .vid{background-position:50% 0}
 .fr .hook{font-size:30px;top:26px}.fr .ai{top:119px}.fr .sub{top:142px}
 .fr .rail{display:none}.fr .pl{top:520px}
+.web .chips{flex-wrap:wrap;margin:12px 0 16px;padding:0}
+.card .quiet{justify-content:center;margin:2px 0 -10px}
+.fr{height:636px}.cols{padding-top:18px}
