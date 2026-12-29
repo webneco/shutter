@@ -58,6 +58,8 @@ type CallStage = "connecting" | "live" | "speaking" | "listening" | "ended";
 
 /** A laptop, or a tablet on its side. The same line as in the style sheets. */
 const wide = () => window.matchMedia("(min-width: 860px) and (min-height: 541px)").matches;
+/** A phone held upright, where another page hides the shop. */
+const upright = () => !wide() && !window.matchMedia("(min-width: 560px) and (max-height: 540px) and (orientation: landscape)").matches;
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function readFonts(): Fonts {
@@ -190,9 +192,9 @@ export function Shop() {
     live.current?.chat(phase === "call" && callStage === "speaking");
   }, [phase, callStage]);
   useEffect(() => setGoingBack(false), [phase]);
-  // On a phone the other pages lie over the shop, so it rests behind them.
+  // On a phone held upright the other pages lie over the shop, so it rests behind them.
   useEffect(() => {
-    if (live.current) live.current.covered = view !== "today" && !wide();
+    if (live.current) live.current.covered = view !== "today";
   }, [view]);
   // The newest words of a live call stay in sight.
   useEffect(() => {
@@ -239,6 +241,7 @@ export function Shop() {
     const fit = new ResizeObserver(([entry]) => {
       const { width, height } = entry!.contentRect;
       shop.low = !wide();
+      shop.upright = upright();
       if (width && height) shop.resize(width, height);
     });
     fit.observe(el.parentElement!);

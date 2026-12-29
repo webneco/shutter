@@ -1303,8 +1303,11 @@ span.chip {
     width: 56.25dvh;
     transform: none;
   }
-  .over {
-    right: 56%;
+  .made {
+    margin-left: 44%;
+  }
+  .rail b {
+    font-size: 0.875rem;
   }
   .rail {
     inset: auto calc(0.75rem + env(safe-area-inset-right)) auto calc(44% + 0.75rem);
