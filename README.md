@@ -76,6 +76,8 @@ flowchart LR
 
 The 3D shop is drawn live in the browser and goes into the video too. It fills with what the owner sells: name sarees, laddoos or phone repair, and the shelves, paint and awning change. She leans in while the owner speaks, and her lips follow the words in nine Indian scripts. Phones without 3D get a drawn shop. [More on the shop](docs/3d-shop.md).
 
+![The same customer in six shops: clothes, jewellery, sweets, phones, tea and snacks, and bags and shoes](docs/shops.webp)
+
 ## How it stays honest
 
 - **She only doubts what was said.** The model must name the owner's words it picks at, and the server checks that they were really said ([`grounding.ts`](src/lib/grounding.ts)).
