@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { Item } from "@/lib/card";
 import { startLiveCall, type LiveCall, type Said } from "@/lib/call";
 import { dayOf, loadKept, mark, noon, saveKept, type Kept } from "@/lib/days";
@@ -142,6 +143,7 @@ export function Shop() {
   const fonts = useRef<Fonts | null>(null);
   const meter = useRef<HTMLButtonElement>(null);
   const goods = useRef<HTMLInputElement>(null);
+  const writing = useRef<HTMLTextAreaElement>(null);
   const saidLast = useRef<HTMLLIElement>(null);
   const state = useRef("");
   /** The state before the last answer, so that answer can be given again. */
@@ -822,7 +824,7 @@ export function Shop() {
       {t.other}
     </button>
   );
-  const alert = <p role="alert" className={ui.problem}>{problem}</p>;
+  const alert = <p role="alert" className={`${ui.problem} ${styles.under}`}>{problem}</p>;
 
   /** Changes to the video, along its edge on a phone and as a list on a laptop. */
   const tools: { open: Open; icon: IconName; label: string; value: string; on: boolean }[] = [
@@ -933,7 +935,7 @@ export function Shop() {
                   <Icon name="mic" />
                 </button>
                 <textarea
-                  id="typed"
+                  ref={writing}
                   aria-label={t.typeLabel}
                   aria-describedby="typed-why"
                   rows={2}
@@ -966,7 +968,9 @@ export function Shop() {
                   <button
                     onClick={() => {
                       setProblem("");
-                      setTyping(true);
+                      // In the same tap, or a phone won't open its keyboard.
+                      flushSync(() => setTyping(true));
+                      writing.current?.focus();
                     }}
                   >
                     <span><Icon name="keys" /></span>
@@ -1166,8 +1170,7 @@ export function Shop() {
       {(talking || phase === "call") && (
         <div className={styles.side}>
           <h2>
-            <small>{t.visitor}</small>
-            {sells}
+            <small>{t.visitor}</small> {sells}
           </h2>
           {talking && (
             <ol aria-live="polite">
@@ -1283,7 +1286,7 @@ export function Shop() {
                 setProblem("");
                 setSecond(to);
               })}
-              <p role="status" className={ui.why}>{translating ? t.secondWait : ""}</p>
+              {translating && <p role="status" className={`${ui.why} ${styles.under}`}>{t.secondWait}</p>}
               {alert}
             </Sheet>
           )}
@@ -1300,7 +1303,7 @@ export function Shop() {
               )}
               {voices && !dubbed && (
                 <>
-                  <p className={ui.why}>{t.dubWhy}</p>
+                  <p className={`${ui.why} ${styles.under}`}>{t.dubWhy}</p>
                   {makeIt}
                 </>
               )}
@@ -1338,7 +1341,7 @@ export function Shop() {
                   </button>
                 </div>
               )}
-              <button className={ui.quiet} onClick={() => setOpen("after")}>
+              <button className={`${ui.quiet} ${styles.on}`} onClick={() => setOpen("after")}>
                 {t.after}
                 <Icon name="next" size={20} />
               </button>
@@ -1369,7 +1372,7 @@ export function Shop() {
                   </div>
                 </>
               )}
-              <button className={ui.quiet} onClick={closeShop}>{sample === "on" ? t.sampleTry : t.next}</button>
+              <button className={`${ui.quiet} ${styles.on}`} onClick={closeShop}>{sample === "on" ? t.sampleTry : t.next}</button>
             </Sheet>
           )}
         </section>
