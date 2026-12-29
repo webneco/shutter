@@ -131,7 +131,8 @@ export function insist<T, R>(ask: (reason: boolean) => Promise<T>, pick: (value:
 function usable(drafts: Draft[], ok: (draft: Draft) => string | null): Draft[] | null {
   const reasons: string[] = [];
   const good = drafts
-    .map((draft) => ({ ...draft, line: tidy(draft.line) }))
+    // Now and then the model copies the whole answer. Its first words are as good a bit to pick at.
+    .map((draft) => ({ ...draft, heard: draft.heard.trim().split(/\s+/).slice(0, 6).join(" "), line: tidy(draft.line) }))
     .filter((draft) => {
       const reason = ok(draft);
       if (reason) reasons.push(reason);
@@ -446,7 +447,6 @@ function conversation(state: TalkState, answer: string): string {
 /** She must pick at a few words the owner really said. */
 function reacts(state: TalkState, answer: string, said: string) {
   return ({ heard, line }: Draft): string | null => {
-    if (heard.trim().split(/\s+/).length > 6) return "heard_long";
     if (!wasSaid(heard, answer)) return "heard_unsaid";
     return flaw(line, state, said);
   };

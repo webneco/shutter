@@ -25,7 +25,7 @@ Yet the owner does the hard part all day: answering doubtful customers. Shutter 
 
 Video tools for shops tend to hand the owner an empty script box, or write the script and read it out themselves. Shutter turns that round. The AI is the customer, and the owner is the one who knows.
 
-She doubts what buyers of those goods really doubt, listens, and picks at the exact words the owner used. So the video is an argument the owner wins in their own voice, not an advert. A search on 25 December 2026 of 989 public GitHub repositories that mention Sarvam, by name, description and README, found none that joins these four: a customer who argues back, the owner's real voice, a finished video, and Indian languages.
+She asks the practical things buyers of those goods need to know before they pay: whether it suits daily use, how to look after it, what happens if the size is wrong. Then she listens, and picks at the exact words the owner used. So the video is an argument the owner wins in their own voice, not an advert. A search on 25 December 2026 of 989 public GitHub repositories that mention Sarvam, by name, description and README, found none that joins these four: a customer who argues back, the owner's real voice, a finished video, and Indian languages.
 
 ## Try it in one minute
 
@@ -41,6 +41,8 @@ Every screen has one big button. The rest is one tap away: a photo, the shop's n
 | ![The customer asks in Hindi whether the anklets will turn black, and the owner types an answer](docs/type.webp) | ![The page shows the answer it heard, and the customer doubts those same words](docs/answer.webp) | ![The finished video with a play button and the button Make the video](docs/video-ready.webp) | ![A frame of the finished talk with a painted headline, Hindi captions and English captions](docs/finished-talk.webp) |
 
 It works in 11 languages: Hindi, Marathi, English, Gujarati, Tamil, Telugu, Kannada, Bengali, Malayalam, Punjabi and Odia.
+
+On a phone it behaves like an app: **My week** offers to put it on the home screen, it opens there without a browser bar, and Back closes what is open instead of leaving. The layout fits phones held upright or sideways, tablets and laptops.
 
 ## How it works
 
