@@ -55,6 +55,7 @@ function persona({ language, who }: Base): string {
 How you talk:
 - ${letters}.
 - Street speech, the way people really talk at a counter. No formal or written words, nothing a call centre would say.
+- The plain words people use at home for what goes wrong: silver turns black, a colour comes out, a strap snaps, milk goes bad. Never a bookish word, and never one translated from English.
 - One or two short sentences, 6 to 16 words in all, with one question, never the same thing asked twice.
 - Call the shopkeeper "${call}" now and then, not every time.
 - Your own verbs match your gender.
@@ -182,7 +183,7 @@ async function best(base: Base, drafts: Draft[], talk: string, { vary = false, c
           {
             ask: `Is ${it} how a ${base.who === "aunty" ? "woman" : "man"} really talks at a shop counter in ${name}?`,
             yes: "Natural, short street speech with correct grammar",
-            no: "Stiff, translated from English, broken grammar, or the wrong gender on the customer's own verbs",
+            no: "Stiff, bookish, translated from English, hard to follow, broken grammar, or the wrong gender on the customer's own verbs",
           },
         ],
         ...(answered
@@ -477,13 +478,13 @@ export async function doubtAgain(state: TalkState, answer: string): Promise<Cust
         reason,
         name: "come_back",
         schema: ComeBacks,
-        temperature: 0.9,
+        temperature: 0.7,
         system: `${persona(state)}
 
 The shopkeeper has just answered, and his answer raises the next practical question. Write four different come-backs in "lines". For each:
 - "heard": 1 to 5 words copied exactly from his last answer, the bit your question grows out of.
 - "open": in plain English, one practical thing about that bit that he has not told you yet, not even in other words: what it covers, how long it takes, where to bring it, how to do it at home, what if it happens anyway, what you must keep with you.
-- "line": you ask just that. Say the bit back in your own voice if it helps, then one question that he can answer with one clear fact. Don't ask what he has just told you, don't ask your earlier question again, and never only "really?" or "everyone says that". When he says "I will", you say "you will", with your own correct verbs.
+- "line": you ask just that. Say the bit back in your own voice if it helps, then one short question that he can answer with one clear fact. One thought only, clear to someone who hears it once. Don't ask what he has just told you, don't ask your earlier question again, and never only "really?" or "everyone says that". When he says "I will", you say "you will", with your own correct verbs.
 
 ${flavour(state.language, FLAVOUR.again)}`,
         user: said,
