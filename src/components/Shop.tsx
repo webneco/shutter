@@ -3,12 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Item } from "@/lib/card";
 import { startLiveCall, type LiveCall, type Said } from "@/lib/call";
-import { checkCoworkConnector, type ListedTool } from "@/lib/cowork-check";
-import { dayOf, loadKept, mark, saveKept, type Kept } from "@/lib/days";
-import { MAX_CHANGE, askPlanner, plannerReady, type PlannedDay, type PlanStep } from "@/lib/week";
+import { dayOf, loadKept, mark, noon, saveKept, type Kept } from "@/lib/days";
 import { LANGUAGES, languageOf, type Language } from "@/lib/languages";
-import { readPrefill, SHUTTER_URL } from "@/lib/link";
-import { doubtForTalk, REMINDER_CHANNELS, REMINDER_TIMES, reminderFor, type ReminderChannel, type ReminderTime } from "@/lib/reminder";
+import { readPrefill } from "@/lib/link";
 import { shrink } from "@/lib/photo";
 import { Mic, MicError, MAX_ANSWER_SECONDS, audioContext, openAnswer, openLine, toWav } from "@/lib/sound";
 import type { Video } from "@/lib/scene/export";
@@ -20,11 +17,15 @@ import { RATE, guessWords, layOut, timeWords, type Film, type Spoken } from "@/l
 import { SAMPLE } from "@/lib/sample";
 import { TalkError, askForCoach, askForPost, askForSubtitles, callCustomer, dub, fetchSample, liveCallReady, readCard, sayGoods, sendAnswer, sendTyped, sheGreets } from "@/lib/talk";
 import { MAX_TYPED, readTyped } from "@/lib/typed";
-import type { Coach, CustomerLine, HookStyle, Post, TalkAnswered, Voice, Who } from "@/lib/types";
+import { ANSWERS, type Coach, type CustomerLine, type HookStyle, type Post, type TalkAnswered, type Voice, type Who } from "@/lib/types";
 import { PROBLEMS, WORDS, type Tongue } from "@/lib/words";
 import { Days } from "./Days";
-import { Icon } from "./Icon";
+import { How } from "./How";
+import { Icon, type IconName } from "./Icon";
+import { Sheet } from "./Sheet";
+import { Week, type WeekView } from "./Week";
 import styles from "./Shop.module.css";
+import ui from "./Ui.module.css";
 
 /** Her voice was picked by ear from four. The uncle is drawn and voiced too. */
 const WHO: Who = "aunty";
@@ -34,12 +35,21 @@ const otherLanguage = (spoken: Language): Language => (spoken === "en-IN" ? "hi-
 
 const nameOf = (l: (typeof LANGUAGES)[number]) => (l.native === l.name ? l.name : `${l.native} (${l.name})`);
 
+/** The page's own part of a language's name, for the short lists on the video. */
+const plainName = (code: Language) => languageOf(code).native;
+
 /** Naming the goods takes a few seconds. */
 const MAX_SAY_MS = 9000;
 
 type Dub = { lines: Spoken[]; post: Post | null };
 
 type Phase = "shut" | "coming" | "asking" | "turn" | "recording" | "thinking" | "film" | "call";
+
+/** What the visitor sees before a talk: the shop, the week, or how it all works. */
+type View = "today" | "how" | WeekView;
+
+/** What is open over the finished video. */
+type Open = "" | "name" | "headline" | "captions" | "voices" | "made" | "after";
 
 type CallStage = "connecting" | "live" | "speaking" | "listening" | "ended";
 
@@ -75,6 +85,8 @@ async function hasMic(): Promise<boolean> {
 
 export function Shop() {
   const [tongue, setTongue] = useState<Tongue>("en");
+  const [view, setView] = useState<View>("today");
+  const [open, setOpen] = useState<Open>("");
   const [phase, setPhase] = useState<Phase>("shut");
   const [sells, setSells] = useState("");
   const [price, setPrice] = useState("");
@@ -129,6 +141,8 @@ export function Shop() {
   const mic = useRef<Mic | null>(null);
   const fonts = useRef<Fonts | null>(null);
   const meter = useRef<HTMLButtonElement>(null);
+  const goods = useRef<HTMLInputElement>(null);
+  const saidLast = useRef<HTMLLIElement>(null);
   const state = useRef("");
   /** The state before the last answer, so that answer can be given again. */
   const before = useRef("");
@@ -171,6 +185,12 @@ export function Shop() {
     live.current?.chat(phase === "call" && callStage === "speaking");
   }, [phase, callStage]);
   useEffect(() => setGoingBack(false), [phase]);
+  // On a phone the other pages lie over the shop, so it rests behind them.
+  useEffect(() => {
+    if (live.current) live.current.covered = view !== "today" && !wide();
+  }, [view]);
+  // The newest words of a live call stay in sight.
+  useEffect(() => saidLast.current?.scrollIntoView({ block: "nearest" }), [callSaid]);
   useEffect(() => {
     void hasMic().then((found) => {
       if (!found) setTyping(true);
@@ -281,6 +301,7 @@ export function Shop() {
     setDubCoach(null);
     setStyle("");
     setTyped("");
+    setOpen("");
     setPhase("shut");
     if (own.current) {
       setSells(own.current.sells);
@@ -297,6 +318,7 @@ export function Shop() {
     const mine = ++visit.current;
     const shop = live.current!;
     setProblem("");
+    setView("today");
     setSample("wait");
     try {
       const { voices, state: signed, before: earlier } = await fetchSample();
@@ -383,9 +405,15 @@ export function Shop() {
     }
   }
 
-  async function openShop(goods = sells, doubt?: string) {
-    const what = goods.trim();
-    if (what.length < 2) return say("bad_request");
+  /** She can't doubt nothing, so the box is where the visitor goes next. */
+  function askGoods() {
+    say("bad_request");
+    goods.current?.focus();
+  }
+
+  async function openShop(selling = sells, doubt?: string) {
+    const what = selling.trim();
+    if (what.length < 2) return askGoods();
     audioContext();
     const mine = ++visit.current;
     const shop = live.current!;
@@ -393,6 +421,7 @@ export function Shop() {
     setSample("");
     setLines([]);
     setPost(null);
+    setView("today");
     setPhase("coming");
     void loadFonts(fonts.current!, `${what}${hellos.current[language]?.text ?? ""}`);
     shop.greeting = hellos.current[language] ?? null;
@@ -528,6 +557,7 @@ export function Shop() {
     // From here on the talk is the visitor's own, even if it began as the sample.
     setSample("");
     dropDubs();
+    setOpen("");
     const kept = lines.slice(0, -2);
     const last = kept.at(-1)!;
     setLines(kept);
@@ -667,6 +697,7 @@ export function Shop() {
       const made = await makeVideo(film(), fonts.current!, live.current!.stage, setProgress);
       if (mine !== visit.current) return;
       setVideo({ ...made, url: URL.createObjectURL(made.blob) });
+      setOpen("made");
     } catch (error) {
       console.error(error);
       say("video");
@@ -683,6 +714,7 @@ export function Shop() {
       await navigator.share({ files: [file], text: words?.caption });
       // The sample isn't the owner's own post.
       if (kept && sample !== "on") keep(mark(kept, dayOf(new Date()), true));
+      setOpen("after");
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "AbortError")) say("broken");
     }
@@ -698,7 +730,7 @@ export function Shop() {
   const words = chosen ? { hook: chosen.hook, caption: chosen.caption } : written;
   async function takeCall() {
     const what = sells.trim();
-    if (what.length < 2) return say("bad_request");
+    if (what.length < 2) return askGoods();
     audioContext();
     const mine = ++visit.current;
     setProblem("");
@@ -765,6 +797,8 @@ export function Shop() {
   /** What was written down from the last answer, shown before it goes into the video. */
   const answered = phase === "turn" && lines.length > 2;
   const heardLast = answered && (!lines.at(-2)!.read || rewritten) ? lines.at(-2)!.text : "";
+  /** Which of the owner's answers is on. */
+  const turn = Math.min(ANSWERS, lines.filter((l) => l.by === "owner").length + 1);
   const status = {
     shut: "",
     coming: t.coming,
@@ -775,34 +809,92 @@ export function Shop() {
     film: t.ready,
     call: t.onCall,
   }[phase];
+  const saysOnCall = { connecting: t.calling, speaking: t.callShe, listening: t.callYou, live: t.onCall, ended: t.callEnded }[callStage];
+  /** One line under the big button says what is going on. */
+  const note = saying === "on" ? t.sayHelp : saying === "wait" ? t.sayWait : reading ? t.cardReading : sample === "wait" ? t.sampleWait : hasCard ? t.cardPick : t.note;
+  const busy = reading || saying !== "" || sample === "wait";
+  const today = dayOf(new Date());
+  const todayUp = !!kept?.days.includes(today);
+  const dayName = new Intl.DateTimeFormat(tongue === "hi" ? "hi-IN" : "en-IN", { weekday: "long", timeZone: "UTC" }).format(noon(today));
+
+  const flip = (
+    <button className={styles.chip} lang={tongue === "en" ? "hi" : "en"} onClick={() => setTongue(tongue === "en" ? "hi" : "en")}>
+      {t.other}
+    </button>
+  );
+  const alert = <p role="alert" className={ui.problem}>{problem}</p>;
+
+  /** Changes to the video, along its edge on a phone and as a list on a laptop. */
+  const tools: { open: Open; icon: IconName; label: string; value: string; on: boolean }[] = [
+    { open: "name", icon: "shop", label: t.shop, value: shopName.trim() || t.add, on: !!shopName.trim() },
+    { open: "headline", icon: "headline", label: t.headline, value: words?.hook ?? "", on: !!style },
+    { open: "captions", icon: "captions", label: t.captions, value: second ? plainName(second) : t.secondNone, on: false },
+    { open: "voices", icon: "voice", label: t.voices, value: voices ? plainName(voices) : t.voicesOwn, on: !!voices },
+  ];
+
+  /** The one thing to do next with the video. */
+  const makeIt =
+    voices && !dubbed ? (
+      <button className={ui.big} disabled={dubbing !== null} onClick={makeDub} style={{ "--done": dubbing ?? 0 } as React.CSSProperties}>
+        {dubbing === null ? `${t.dub} ${plainName(voices)}` : `${t.dubbing} ${Math.round(dubbing * 100)}%`}
+      </button>
+    ) : video ? (
+      <button className={ui.big} onClick={() => setOpen("made")}>
+        <Icon name="share" />
+        {t.posting}
+      </button>
+    ) : (
+      <button className={ui.big} disabled={progress !== null || translating} onClick={make} style={{ "--done": progress ?? 0 } as React.CSSProperties}>
+        {!translating && progress === null && <Icon name="film" />}
+        {translating ? t.secondWait : progress === null ? t.make : `${t.making} ${Math.round(progress * 100)}%`}
+      </button>
+    );
+
+  const pickLanguage = (none: string, chosen: Language | "", choose: (to: Language | "") => void, disabled = false) => (
+    <div className={ui.pills}>
+      <button type="button" aria-pressed={chosen === ""} disabled={disabled} onClick={() => choose("")}>{none}</button>
+      {LANGUAGES.filter((l) => l.code !== language).map((l) => (
+        <button key={l.code} type="button" lang={l.code} aria-label={nameOf(l)} aria-pressed={chosen === l.code} disabled={disabled} onClick={() => choose(l.code)}>
+          {l.native}
+        </button>
+      ))}
+    </div>
+  );
 
   return (
-    <main className={styles.street} data-phase={phase}>
+    <main className={styles.street} data-phase={phase} data-inner={view === "how" || view === "plan" || view === "remind"} data-paper={view !== "today"}>
       <div className={styles.shop}>
-        <canvas ref={canvas} role="img" aria-label={status || t.sign} />
+        <canvas ref={canvas} role="img" aria-label={status || t.under || t.sign} />
+        {phase === "shut" && view === "today" && (
+          <label className={styles.speaks}>
+            <span>{t.speaks} <b lang={language}>{plainName(language)}</b></span>
+            <Icon name="down" size={18} />
+            <select aria-label={t.language} value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
+              {LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>{nameOf(l)}</option>
+              ))}
+            </select>
+          </label>
+        )}
         {(talking || phase === "call") && (
           <div className={styles.bar}>
-            <button onClick={phase === "call" ? leaveCall : closeShop} aria-label={t.leave} title={t.leave}>
+            <button className={styles.chip} onClick={phase === "call" ? leaveCall : closeShop} aria-label={t.leave} title={t.leave}>
               <Icon name="close" />
             </button>
             <p>{sells}</p>
-            {phase === "call" ? <span /> : (
-              <button disabled={phase !== "turn"} onClick={hearAgain} aria-label={t.replay} title={t.replay}>
-                <Icon name="replay" />
-              </button>
-            )}
+            {talking && phase !== "coming" ? <span className={styles.chip} role="img" aria-label={t.turn(turn, ANSWERS)}>{turn}/{ANSWERS}</span> : <i />}
           </div>
         )}
         {phase === "coming" && (
           <p className={styles.title} aria-hidden="true">
-            <small>{t.today}</small>
+            <small>{t.visitor}</small>
             {sells}
           </p>
         )}
         {talking && (
           <div className={styles.counter}>
             {heardLast && (
-              <div className={styles.check} data-asks={goingBack}>
+              <div className={styles.said} data-asks={goingBack}>
                 {goingBack ? (
                   <>
                     <p>{t.backAsk}</p>
@@ -811,11 +903,10 @@ export function Shop() {
                   </>
                 ) : (
                   <>
-                    <p>
-                      <small>{lines.at(-2)!.read ? t.toldHer : t.heardYou}</small> {heardLast}
-                    </p>
-                    {noisy && <p className={styles.loud}>{t.noisy}</p>}
+                    <small>{lines.at(-2)!.read ? t.toldHer : t.heardYou}</small>
                     <button onClick={() => setGoingBack(true)}>{t.fix}</button>
+                    <p>{heardLast}</p>
+                    {noisy && <p className={styles.loud}>{t.noisy}</p>}
                   </>
                 )}
               </div>
@@ -829,6 +920,18 @@ export function Shop() {
                   sendWriting();
                 }}
               >
+                <button
+                  type="button"
+                  className={styles.chip}
+                  aria-label={t.speakInstead}
+                  title={t.speakInstead}
+                  onClick={() => {
+                    setProblem("");
+                    setTyping(false);
+                  }}
+                >
+                  <Icon name="mic" />
+                </button>
                 <textarea
                   id="typed"
                   aria-label={t.typeLabel}
@@ -846,129 +949,175 @@ export function Shop() {
                     sendWriting();
                   }}
                 />
-                <button aria-label={t.send} title={t.send} disabled={!readTyped(typed)}>
+                <button className={styles.send} aria-label={t.send} title={t.send} disabled={!readTyped(typed)}>
                   <Icon name="send" size={28} />
                 </button>
-                <small id="typed-why">{t.typeWhy}</small>
+                <p>
+                  <small id="typed-why">{t.typeWhy}</small>
+                  <button type="button" onClick={hearAgain} aria-label={t.replay}>
+                    <Icon name="replay" size={18} />
+                    {t.hear}
+                  </button>
+                </p>
               </form>
             ) : (
-              <button
-                ref={meter}
-                className={styles.mic}
-                data-on={phase === "recording"}
-                data-busy={phase === "thinking" || phase === "coming"}
-                disabled={phase !== "turn" && phase !== "recording"}
-                onClick={phase === "recording" ? finishAnswer : startAnswer}
-              >
-                <span><Icon name={phase === "recording" ? "stop" : "mic"} size={36} /></span>
-                {phase === "recording" ? t.done : t.speak}
-              </button>
-            )}
-            {phase === "turn" && (
-              <button
-                className={styles.swap}
-                onClick={() => {
-                  setProblem("");
-                  setTyping(!typing);
-                }}
-              >
-                {typing ? t.speakInstead : t.typeInstead}
-              </button>
+              <div className={styles.trio}>
+                {phase === "turn" && (
+                  <button
+                    onClick={() => {
+                      setProblem("");
+                      setTyping(true);
+                    }}
+                  >
+                    <span><Icon name="keys" /></span>
+                    {t.type}
+                  </button>
+                )}
+                <button
+                  ref={meter}
+                  className={styles.mic}
+                  data-on={phase === "recording"}
+                  data-busy={phase === "thinking" || phase === "coming"}
+                  disabled={phase !== "turn" && phase !== "recording"}
+                  onClick={phase === "recording" ? finishAnswer : startAnswer}
+                >
+                  <span><Icon name={phase === "recording" ? "stop" : "mic"} size={38} /></span>
+                  {phase === "recording" ? t.done : t.speak}
+                </button>
+                {phase === "turn" && (
+                  <button onClick={hearAgain} aria-label={t.replay}>
+                    <span><Icon name="replay" /></span>
+                    {t.hear}
+                  </button>
+                )}
+              </div>
             )}
           </div>
         )}
-        {phase === "call" && (
-          <div className={styles.call}>
-            <p role="status" className={styles.status} data-problem={!!problem}>
-              {problem ||
-                (callStage === "connecting"
-                  ? t.calling
-                  : callStage === "speaking"
-                    ? t.callShe
-                    : callStage === "listening"
-                      ? t.callYou
-                      : callStage === "ended"
-                        ? t.callEnded
-                        : t.onCall)}
-            </p>
-            {callStage !== "ended" ? (
-              <button className={styles.mic} data-on="true" disabled={callStage === "connecting"} onClick={() => void endCall()}>
-                <span><Icon name="hang" size={36} /></span>
-                {t.hangUp}
-              </button>
-            ) : (
-              <button className={styles.main} onClick={leaveCall}>{t.callBack}</button>
-            )}
-          {phase === "call" && callSaid.length > 0 && (
-            <section className={styles.heard} aria-live="polite">
-              <h2>{t.callHeard}</h2>
-              <ol>
+        {phase === "call" && callStage !== "ended" && (
+          <div className={styles.counter}>
+            {callSaid.length > 0 && (
+              <ol className={styles.heard} aria-label={t.callHeard} aria-live="polite">
                 {callSaid.map((line, i) => (
-                  <li key={i} data-by={line.by}>{line.text}</li>
+                  <li key={i} ref={i === callSaid.length - 1 ? saidLast : undefined} data-by={line.by}>{line.text}</li>
                 ))}
               </ol>
-              {callStage === "ended" && callSaid.some((line) => line.by === "customer") && (
-                <>
-                  <p>{t.callPick}</p>
-                  <div className={styles.examples}>
-                    {callSaid.filter((line) => line.by === "customer").map((line, i) => (
-                      <button key={i} type="button" onClick={() => void reelFromCall(line.text.slice(0, 120))}>
-                        {line.text}
-                      </button>
+            )}
+            <p role="status" className={styles.status} data-problem={!!problem}>{problem || saysOnCall}</p>
+            <div className={styles.trio}>
+              <button className={styles.mic} data-on="true" disabled={callStage === "connecting"} onClick={() => void endCall()}>
+                <span><Icon name="hang" size={38} /></span>
+                {t.hangUp}
+              </button>
+            </div>
+          </div>
+        )}
+        {phase === "call" && callStage === "ended" && (
+          <div className={styles.ended}>
+            {callSaid.some((line) => line.by === "customer") ? (
+              <>
+                <h2>{t.callPick}</h2>
+                <div className={ui.choices}>
+                  {callSaid.filter((line) => line.by === "customer").map((line, i) => (
+                    <button key={i} type="button" onClick={() => void reelFromCall(line.text.slice(0, 120))}>
+                      <small>{line.text}</small>
+                    </button>
+                  ))}
+                </div>
+                <details>
+                  <summary>{t.callHeard}</summary>
+                  <ol className={styles.heard}>
+                    {callSaid.map((line, i) => (
+                      <li key={i} data-by={line.by}>{line.text}</li>
                     ))}
-                  </div>
-                </>
-              )}
-            </section>
-          )}
-  
+                  </ol>
+                </details>
+              </>
+            ) : (
+              <h2 role="status">{t.callEnded}</h2>
+            )}
+            <button className={ui.quiet} onClick={leaveCall}>{t.callBack}</button>
           </div>
         )}
         {phase === "film" && (
-          <button className={styles.play} data-on={playing} onClick={togglePlay} aria-label={playing ? t.pause : t.play}>
-            <span><Icon name={playing ? "pause" : "play"} size={36} /></span>
+          <button className={styles.play} data-on={playing} data-open={!!open} onClick={togglePlay} aria-label={playing ? t.pause : t.play}>
+            <span><Icon name={playing ? "pause" : "play"} size={40} /></span>
           </button>
         )}
       </div>
 
-      {phase === "shut" && (
-        <section className={styles.intro}>
-          <header className={styles.head}>
-            <h1 className={styles.sign}>
-              <span lang="hi">{t.sign}</span>
-              <small>{t.under}</small>
-            </h1>
-            <button className={styles.tongue} lang={tongue === "en" ? "hi" : "en"} onClick={() => setTongue(tongue === "en" ? "hi" : "en")}>
-              {t.other}
-            </button>
-          </header>
+      <header className={styles.top}>
+        <p className={styles.sign} lang="hi">
+          {t.sign}
+          {t.under && <small lang="en">{t.under}</small>}
+        </p>
+        {phase === "shut" && (
+          <>
+            <nav className={styles.tabs} aria-label={t.pages}>
+              <button aria-current={view === "today" || view === "how" ? "page" : undefined} onClick={() => setView("today")}>
+                <Icon name="shop" />
+                {t.today}
+              </button>
+              <button aria-current={view !== "today" && view !== "how" ? "page" : undefined} onClick={() => setView("week")}>
+                <Icon name="week" />
+                {t.week}
+              </button>
+            </nav>
+            <button className={styles.chip} aria-label={t.how} title={t.how} onClick={() => setView("how")}>?</button>
+            {flip}
+          </>
+        )}
+      </header>
+
+      {phase === "shut" && view === "today" && (
+        <section className={styles.home}>
+          <h1>{t.title}</h1>
           <form
-            className={styles.ask}
             onSubmit={(e) => {
               e.preventDefault();
               void openShop();
             }}
           >
-            <p className={styles.promise}>{t.promise}</p>
-            <label htmlFor="sells">{t.sells}</label>
-            <div className={styles.goods}>
+            <div className={ui.box}>
               <input
-                id="sells"
+                ref={goods}
+                aria-label={t.sells}
                 value={sells}
                 maxLength={60}
-                placeholder={saying === "on" ? t.sayHelp : t.sellsHint}
+                placeholder={t.sells}
                 autoComplete="off"
                 onChange={(e) => {
                   setSells(e.target.value);
                   setPrice("");
                 }}
               />
-              <button type="button" data-on={saying === "on"} disabled={saying === "wait" || reading} onClick={saying === "on" ? finishSaying : startSaying}>
-                <Icon name={saying === "on" ? "stop" : "mic"} size={22} />
-                {saying === "on" ? t.sayDone : saying === "wait" ? t.sayWait : t.say}
+              <button
+                type="button"
+                className={ui.act}
+                data-on={saying === "on"}
+                disabled={saying === "wait" || reading}
+                aria-label={saying === "on" ? t.sayDone : t.say}
+                title={saying === "on" ? t.sayDone : t.say}
+                onClick={saying === "on" ? finishSaying : startSaying}
+              >
+                <Icon name={saying === "on" ? "stop" : "mic"} />
               </button>
+              <label className={ui.act} aria-busy={reading} title={t.card}>
+                <Icon name="camera" />
+                <input
+                  className={ui.file}
+                  type="file"
+                  accept="image/*"
+                  aria-label={t.card}
+                  disabled={busy}
+                  onChange={(e) => {
+                    void openCard(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
             </div>
-            <div className={styles.examples} data-row="true">
+            <div className={`${ui.pills} ${styles.goods}`}>
               {(items.length > 0 ? items : t.examples.map((name) => ({ name, price: "" }))).map((item) => (
                 <button key={item.name} type="button" aria-pressed={sells === item.name} onClick={() => choose(item)}>
                   {item.name}
@@ -976,73 +1125,48 @@ export function Shop() {
                 </button>
               ))}
             </div>
-            <div className={styles.speaks}>
-              <label htmlFor="language">{t.language}</label>
-              <select id="language" value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
-                {LANGUAGES.map((l) => (
-                  <option key={l.code} value={l.code}>
-                    {nameOf(l)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <button aria-describedby="open-how" className={styles.main} disabled={reading || saying !== ""}>
+            <button aria-describedby="note" className={ui.big} disabled={busy}>
               <Icon name="up" size={26} />
               {t.open}
             </button>
-            <p id="open-how" className={styles.how}>{t.openHow}</p>
-            <button type="button" className={styles.watch} disabled={sample === "wait" || reading || saying !== ""} onClick={() => void openSample(true)}>
-              <Icon name="play" />
-              <b>{sample === "wait" ? t.sampleWait : t.sample}</b>
-              <small>{t.sampleWhy}</small>
-            </button>
-            <p role="alert" className={styles.problem}>{problem}</p>
-            {kept && <Days kept={kept} onChange={keep} tongue={tongue} />}
-            <div className={styles.tiles}>
-              <label className={styles.tile} aria-busy={reading}>
-                <Icon name="camera" />
-                <b>{reading ? t.cardReading : hasCard ? t.cardAgain : t.card}</b>
-                {!reading && <small>{hasCard ? t.cardPick : t.cardWhy}</small>}
-                <input
-                  type="file"
-                  accept="image/*"
-                  disabled={reading}
-                  onChange={(e) => {
-                    void openCard(e.target.files?.[0]);
-                    e.target.value = "";
-                  }}
-                />
-              </label>
-              <button
-                type="button"
-                className={styles.tile}
-                disabled={reading || saying !== ""}
-                onClick={() => (liveReady ? void takeCall() : say("call_unset"))}
-              >
-                <Icon name="phone" />
-                <b>{t.live}</b>
-                <small>{t.liveWhy}</small>
-              </button>
-            </div>
+            <p id="note" role="status" className={styles.note} hidden={!!problem}>{note}</p>
+            {alert}
           </form>
-          <p className={styles.small}>{t.noFace}</p>
-          <Cowork
-            sells={sells}
-            price={price}
-            language={language}
-            tongue={tongue}
-            onUse={(doubt) => {
-              window.scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" });
-              void openShop(sells, doubt);
-            }}
-          />
+          <div className={styles.ways}>
+            <button className={ui.quiet} disabled={busy} onClick={() => void openSample(true)}>
+              <Icon name="play" size={20} />
+              {t.sample}
+            </button>
+            <button className={ui.quiet} disabled={busy} onClick={() => (liveReady ? void takeCall() : say("call_unset"))}>
+              <Icon name="phone" size={20} />
+              {t.live}
+            </button>
+          </div>
         </section>
       )}
+
+      {phase === "shut" && view === "how" && <How tongue={tongue} onBack={() => setView("today")} onSample={() => void openSample(true)} />}
+
+      <Week
+        view={phase === "shut" && view !== "today" && view !== "how" ? view : null}
+        onView={setView}
+        sells={sells}
+        onSells={(what) => {
+          setSells(what);
+          setPrice("");
+        }}
+        price={price}
+        language={language}
+        tongue={tongue}
+        kept={kept}
+        onKept={keep}
+        onUse={(doubt) => void openShop(sells, doubt)}
+      />
 
       {(talking || phase === "call") && (
         <div className={styles.side}>
           <h2>
-            <small>{t.today}</small>
+            <small>{t.visitor}</small>
             {sells}
           </h2>
           {talking && (
@@ -1056,429 +1180,200 @@ export function Shop() {
       )}
 
       {phase === "film" && (
-        <section className={styles.result}>
+        <section className={styles.film} data-open={!!open}>
           <h2>{sample === "on" ? t.sampleReady : t.ready}</h2>
-          {sample === "on" && (
-            <div className={styles.sample}>
-              <p>{t.sampleNote}</p>
-              <button onClick={closeShop}>{t.sampleTry}</button>
-            </div>
-          )}
-          {noisy && <p>{t.noisyFilm}</p>}
-          <label className={styles.photo} data-empty={!photo}>
-            <Icon name="camera" />
-            <b>{photo ? t.photoChange : t.photo}</b>
-            {!photo && <small>{t.photoWhy}</small>}
-            <input
-              type="file"
-              accept="image/*"
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                if (file) setPhoto(await createImageBitmap(file).catch(() => photo));
-              }}
-            />
-          </label>
-          <label htmlFor="shop-name">{t.shop}</label>
-          <input id="shop-name" value={shopName} maxLength={28} placeholder={t.shopHint} autoComplete="organization" onChange={(e) => setShopName(e.target.value)} />
-
-          <div className={styles.pair}>
-          <div>
-          <label htmlFor="second">{t.second}</label>
-          <select
-            id="second"
-            value={second}
-            onChange={(e) => {
-              setProblem("");
-              setSecond(e.target.value as Language | "");
-            }}
-          >
-            <option value="">{t.secondNone}</option>
-            {LANGUAGES.filter((l) => l.code !== language).map((l) => (
-              <option key={l.code} value={l.code}>{nameOf(l)}</option>
-            ))}
-          </select>
-
-          </div>
-          <div>
-          <label htmlFor="voices">{t.voices}</label>
-          <select
-            id="voices"
-            value={voices}
-            disabled={dubbing !== null}
-            onChange={(e) => {
-              setProblem("");
-              setVoices(e.target.value as Language | "");
-            }}
-          >
-            <option value="">{t.voicesOwn}</option>
-            {LANGUAGES.filter((l) => l.code !== language).map((l) => (
-              <option key={l.code} value={l.code}>{nameOf(l)}</option>
-            ))}
-          </select>
-
-          </div>
-          </div>
-
-          <div className={styles.act}>
-          {voices && !dubbed ? (
-            <>
-              <button className={styles.main} disabled={dubbing !== null} onClick={makeDub} style={{ "--done": dubbing ?? 0 } as React.CSSProperties}>
-                {dubbing === null ? `${t.dub} ${languageOf(voices).native}` : `${t.dubbing} ${Math.round(dubbing * 100)}%`}
-              </button>
-              <p className={styles.why}>{t.dubWhy}</p>
-            </>
-          ) : video ? (
-            <div className={styles.row}>
-              {canShare && (
-                <button className={styles.main} onClick={share}>
-                  <Icon name="share" />
-                  {t.share}
-                </button>
-              )}
-              <a className={canShare ? styles.plain : styles.main} href={video.url} download={video.name}>
-                <Icon name="save" />
-                {t.save}
-              </a>
-            </div>
-          ) : (
-            <button className={styles.main} disabled={progress !== null || translating} onClick={make} style={{ "--done": progress ?? 0 } as React.CSSProperties}>
-              {!translating && progress === null && <Icon name="film" />}
-              {translating ? t.secondWait : progress === null ? t.make : `${t.making} ${Math.round(progress * 100)}%`}
+          {sample === "on" && <p className={styles.sampleNote}>{t.sampleNote}</p>}
+          <div className={styles.over}>
+            <button className={styles.chip} onClick={closeShop} aria-label={t.next} title={t.next}>
+              <Icon name="close" />
+              <span>{t.next}</span>
             </button>
-          )}
-          <p role="alert" className={styles.problem}>{problem}</p>
-          {video && kept && sample !== "on" && <Days kept={kept} onChange={keep} tongue={tongue} ask />}
+            {sample === "on" && <p className={styles.made}>{t.sampleChip}</p>}
+            <button className={styles.chip} disabled={progress !== null || dubbing !== null} onClick={answerAgain} aria-label={t.redo} title={t.redo}>
+              {sample === "on" && <Icon name="replay" />}
+              <span data-short={sample === "on"}>{t.redo}</span>
+            </button>
           </div>
 
-          {(coaching || advice) && (
-            <div className={styles.hooks}>
-              <h3>{t.hooks}</h3>
-              {coaching && !advice ? (
-                <p className={styles.why}>{t.coachWait}</p>
-              ) : advice ? (
+          <div className={styles.rail}>
+            <label data-on={!!photo} title={t.photoWhy}>
+              <i><Icon name="camera" /></i>
+              <b>{t.photo}</b>
+              <em>{photo ? t.added : t.add}</em>
+              <input
+                className={ui.file}
+                type="file"
+                accept="image/*"
+                aria-label={`${t.photo}. ${t.photoWhy}`}
+                disabled={progress !== null}
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (file) setPhoto(await createImageBitmap(file).catch(() => photo));
+                }}
+              />
+            </label>
+            {tools.map((tool) => (
+              <button
+                key={tool.open}
+                data-on={tool.on || open === tool.open}
+                aria-expanded={open === tool.open}
+                disabled={progress !== null}
+                onClick={() => {
+                  setProblem("");
+                  setOpen(open === tool.open ? "" : tool.open);
+                }}
+              >
+                <i><Icon name={tool.icon} /></i>
+                <b>{tool.label}</b>
+                <em>{tool.value}</em>
+              </button>
+            ))}
+          </div>
+
+          <div className={styles.foot}>
+            {!open && problem && <p role="alert" className={styles.status} data-problem="true">{problem}</p>}
+            {noisy && !problem && !video && <p className={styles.status}>{t.noisyFilm}</p>}
+            {sample === "on" && !video && progress === null ? (
+              <>
+                <button className={ui.big} onClick={closeShop}>{t.sampleTry}</button>
+                <button className={styles.second} disabled={translating} onClick={voices && !dubbed ? () => setOpen("voices") : make}>{translating ? t.secondWait : t.sampleMake}</button>
+              </>
+            ) : (
+              makeIt
+            )}
+          </div>
+
+          {open === "name" && (
+            <Sheet title={t.shopTitle} done={t.done} onClose={() => setOpen("")}>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setOpen("");
+                }}
+              >
+                <div className={ui.box}>
+                  <input data-first aria-label={t.shopTitle} value={shopName} maxLength={28} placeholder={t.shopHint} autoComplete="organization" enterKeyHint="done" onChange={(e) => setShopName(e.target.value)} />
+                </div>
+              </form>
+            </Sheet>
+          )}
+          {open === "headline" && (
+            <Sheet title={t.hooks} done={t.done} onClose={() => setOpen("")}>
+              {advice && <p className={styles.coach}><b>{t.coach}:</b> {advice.coach}</p>}
+              <div className={ui.choices}>
+                {written && (
+                  <button type="button" aria-pressed={style === ""} onClick={() => setStyle("")}>
+                    {t.hookFirst}
+                    <small>{written.hook}</small>
+                  </button>
+                )}
+                {advice?.hooks.map((hook) => (
+                  <button key={hook.style} type="button" aria-pressed={style === hook.style} onClick={() => setStyle(hook.style)}>
+                    {hook.style === "trust" ? t.hookTrust : hook.style === "punchy" ? t.hookPunchy : t.hookPrice}
+                    <small>{hook.hook}</small>
+                  </button>
+                ))}
+              </div>
+              {!advice && <p role="status" className={ui.why}>{coaching || dubbed ? t.coachWait : t.coachNone}</p>}
+            </Sheet>
+          )}
+          {open === "captions" && (
+            <Sheet title={t.second} done={t.done} onClose={() => setOpen("")}>
+              {pickLanguage(t.secondNone, second, (to) => {
+                setProblem("");
+                setSecond(to);
+              })}
+              <p role="status" className={ui.why}>{translating ? t.secondWait : ""}</p>
+              {alert}
+            </Sheet>
+          )}
+          {open === "voices" && (
+            <Sheet title={t.voicesTitle} done={t.done} onClose={() => setOpen("")}>
+              {pickLanguage(
+                t.voicesOwn,
+                voices,
+                (to) => {
+                  setProblem("");
+                  setVoices(to);
+                },
+                dubbing !== null,
+              )}
+              {voices && !dubbed && (
                 <>
-                  <div className={styles.styles} role="group" aria-label={t.hooks}>
-                    <button type="button" aria-pressed={style === ""} onClick={() => setStyle("")}>{t.hookFirst}</button>
-                    {advice.hooks.map((hook) => (
-                      <button key={hook.style} type="button" aria-pressed={style === hook.style} onClick={() => setStyle(hook.style)}>
-                        {hook.style === "trust" ? t.hookTrust : hook.style === "punchy" ? t.hookPunchy : t.hookPrice}
-                        <small>{hook.hook}</small>
+                  <p className={ui.why}>{t.dubWhy}</p>
+                  {makeIt}
+                </>
+              )}
+              {alert}
+            </Sheet>
+          )}
+          {open === "made" && video && (
+            <Sheet title={t.posting} done={t.back} onClose={() => setOpen("")}>
+              <div className={styles.post}>
+                {canShare && (
+                  <button data-first className={ui.big} onClick={share}>
+                    <Icon name="share" />
+                    {t.share}
+                  </button>
+                )}
+                <a className={canShare ? ui.plain : ui.big} href={video.url} download={video.name}>
+                  <Icon name="save" />
+                  {t.save}
+                </a>
+              </div>
+              {alert}
+              {words && (
+                <div className={styles.words}>
+                  <h3>{t.caption}</h3>
+                  <p>{words.caption}</p>
+                  <button
+                    onClick={() =>
+                      navigator.clipboard.writeText(words.caption).then(() => {
+                        setCopied(true);
+                        setTimeout(() => setCopied(false), 1800);
+                      })
+                    }
+                  >
+                    {copied ? t.copied : t.copy}
+                  </button>
+                </div>
+              )}
+              <button className={ui.quiet} onClick={() => setOpen("after")}>
+                {t.after}
+                <Icon name="next" size={20} />
+              </button>
+            </Sheet>
+          )}
+          {open === "after" && (
+            <Sheet title={sample !== "on" && todayUp ? t.dayUp(dayName) : t.after} done={t.back} onClose={() => setOpen(video ? "made" : "")}>
+              {kept && sample !== "on" && <Days kept={kept} onChange={keep} tongue={tongue} after />}
+              {coach && coach.tomorrow.length > 0 && (
+                <>
+                  <h3 className={styles.tomorrow}>{t.tomorrow}</h3>
+                  <div className={ui.choices}>
+                    {coach.tomorrow.map((doubt) => (
+                      <button
+                        key={doubt}
+                        type="button"
+                        onClick={() => {
+                          const selling = sells;
+                          // Tomorrow's customer comes for the same goods, also after the sample.
+                          own.current = null;
+                          closeShop();
+                          void openShop(selling, doubt);
+                        }}
+                      >
+                        <small>{doubt}</small>
                       </button>
                     ))}
                   </div>
-                  <p className={styles.coach}><b>{t.coach}.</b> {advice.coach}</p>
-                  {advice.tomorrow.length > 0 && !dubbed && (
-                    <>
-                      <h3>{t.tomorrow}</h3>
-                      <div className={styles.examples}>
-                        {advice.tomorrow.map((doubt) => (
-                          <button key={doubt} type="button" onClick={() => {
-                            const goods = sells;
-                            // Tomorrow's customer comes for the same goods, also after the sample.
-                            own.current = null;
-                            closeShop();
-                            void openShop(goods, doubt);
-                          }}>
-                            {doubt}
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  )}
                 </>
-              ) : null}
-            </div>
+              )}
+              <button className={ui.quiet} onClick={closeShop}>{sample === "on" ? t.sampleTry : t.next}</button>
+            </Sheet>
           )}
-
-          {words && (
-            <div className={styles.caption}>
-              <h3>{t.caption}</h3>
-              <p>{words.caption}</p>
-              <button
-                className={styles.plain}
-                onClick={() =>
-                  navigator.clipboard.writeText(words.caption).then(() => {
-                    setCopied(true);
-                    setTimeout(() => setCopied(false), 1800);
-                  })
-                }
-              >
-                {copied ? t.copied : t.copy}
-              </button>
-            </div>
-          )}
-          <div className={styles.row}>
-            <button className={styles.plain} onClick={answerAgain}>{t.redo}</button>
-            <button className={styles.plain} onClick={closeShop}>{t.next}</button>
-          </div>
         </section>
       )}
     </main>
-  );
-}
-
-const COWORK_URL = "https://indus.sarvam.ai/indus";
-const CONNECTOR_URL = `${SHUTTER_URL}/api/mcp`;
-const SKILL_FILE = "/shutter-cowork-skill.md";
-
-type PlanDay = { day: number; objection: string; angle: string } & Partial<Pick<PlannedDay, "date" | "occasion">>;
-/** `note` and `state` come only from the planner agent, and `state` is what lets the owner ask it for a change. */
-type PlanState = { status: "idle" | "loading" | "done" | "failed"; days: PlanDay[]; sells: string; language: Language | ""; note?: string; state?: string };
-type ChangeState = "idle" | "loading" | "failed";
-type CheckState = { status: "idle" | "loading" | "done" | "failed"; tools: ListedTool[] };
-
-/** Asks the Cowork connector on this site for a week of customer doubts. */
-async function fetchWeek(sells: string, price: string, language: Language): Promise<PlanDay[]> {
-  const response = await fetch("/api/mcp", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/call",
-      params: { name: "generate_weekly_reel_plan", arguments: { sells, price: price || undefined, language } },
-    }),
-  });
-  const body = (await response.json().catch(() => null)) as { result?: { isError?: boolean; structuredContent?: { days?: PlanDay[] } } } | null;
-  const days = body?.result?.structuredContent?.days;
-  if (!response.ok || body?.result?.isError || !days || days.length === 0) throw new Error("no plan");
-  return days;
-}
-
-/** A closed drawer under the form: a week of doubts to preview, and the Cowork reminder, ready to set up. */
-function Cowork({
-  sells,
-  price,
-  language,
-  tongue,
-  onUse,
-}: {
-  sells: string;
-  price: string;
-  language: Language;
-  tongue: Tongue;
-  onUse: (doubt: string) => void;
-}) {
-  const t = WORDS[tongue];
-  const [copied, setCopied] = useState<"" | "url" | "prompt">("");
-  const [time, setTime] = useState<ReminderTime>("9 AM");
-  const [channel, setChannel] = useState<ReminderChannel>("cowork");
-  const [plan, setPlan] = useState<PlanState>({ status: "idle", days: [], sells: "", language: "" });
-  const [step, setStep] = useState<PlanStep>("search");
-  const [change, setChange] = useState("");
-  const [changing, setChanging] = useState<ChangeState>("idle");
-  const [hasAgent, setHasAgent] = useState(false);
-  const [check, setCheck] = useState<CheckState>({ status: "idle", tools: [] });
-  const drawer = useRef<HTMLDetailsElement>(null);
-  const week = useRef<HTMLElement>(null);
-  const reminder = reminderFor({ sells, price, language }, tongue, time, channel);
-  const hasShop = sells.trim().length >= 2;
-  // A plan belongs to the shop it was written for.
-  const planIsCurrent = plan.sells === sells.trim() && plan.language === language;
-
-  useEffect(() => {
-    plannerReady()
-      .then(setHasAgent)
-      .catch(() => undefined);
-  }, []);
-
-  // The browser keeps its place by what is under the plan, so a new or changed week would open at its end.
-  useEffect(() => {
-    if (plan.state) week.current?.scrollIntoView({ behavior: calm() ? "auto" : "smooth" });
-  }, [plan.state]);
-
-  function copy(what: "url" | "prompt", text: string) {
-    navigator.clipboard
-      .writeText(text)
-      .then(() => {
-        setCopied(what);
-        setTimeout(() => setCopied(""), 1800);
-      })
-      .catch(() => undefined);
-  }
-
-  async function preview() {
-    if (!hasShop || plan.status === "loading") return;
-    const shop = { sells: sells.trim(), language };
-    setPlan({ status: "loading", days: [], ...shop });
-    setChanging("idle");
-    setStep("search");
-    if (hasAgent) {
-      try {
-        return setPlan({ status: "done", ...(await askPlanner({ ...shop, price }, setStep)), ...shop });
-      } catch {
-        // The connector can still write a week, without the look at what is coming up.
-        setStep("write");
-      }
-    }
-    try {
-      const days = await fetchWeek(shop.sells, price, language);
-      setPlan({ status: "done", days, ...shop });
-    } catch {
-      setPlan({ status: "failed", days: [], ...shop });
-    }
-  }
-
-  async function changePlan() {
-    const wish = change.trim();
-    if (!plan.state || wish.length < 2 || changing === "loading") return;
-    setChanging("loading");
-    try {
-      const changed = await askPlanner({ state: plan.state, change: wish }, () => undefined);
-      setPlan({ ...plan, ...changed });
-      setChange("");
-      setChanging("idle");
-    } catch {
-      setChanging("failed");
-    }
-  }
-
-  async function testConnector() {
-    if (check.status === "loading") return;
-    setCheck({ status: "loading", tools: [] });
-    try {
-      setCheck({ status: "done", tools: await checkCoworkConnector() });
-    } catch {
-      setCheck({ status: "failed", tools: [] });
-    }
-  }
-
-  function useToday(doubt: string) {
-    if (drawer.current) drawer.current.open = false;
-    onUse(doubtForTalk(doubt));
-  }
-
-  const waiting = !hasAgent ? t.coworkWeekWait : step === "search" ? t.weekSearch : t.weekWrite;
-  const dayLabel = (d: PlanDay) =>
-    d.date
-      ? new Intl.DateTimeFormat(tongue === "hi" ? "hi-IN" : "en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d.date}T00:00:00Z`))
-      : `${t.coworkDay} ${d.day}`;
-
-  const timeLabel = (value: ReminderTime) => (tongue === "hi" ? { "8 AM": "सुबह 8", "9 AM": "सुबह 9", "11 AM": "सुबह 11", "7 PM": "शाम 7" }[value] : value);
-  const channelLabel = (value: ReminderChannel) => ({ email: t.coworkEmail, slack: t.coworkSlack, cowork: t.coworkHere })[value];
-
-  return (
-    <details className={styles.cowork} ref={drawer}>
-      <summary>{t.cowork}</summary>
-      <p>{t.coworkWhy}</p>
-
-      <section className={styles.week} aria-labelledby="cowork-week" ref={week}>
-        <h2 id="cowork-week">{t.coworkWeek}</h2>
-        <p>{!hasShop ? t.coworkWeekNeed : hasAgent ? t.weekAgentWhy : t.coworkWeekWhy}</p>
-        <button type="button" className={styles.preview} disabled={!hasShop || plan.status === "loading" || changing === "loading"} onClick={() => void preview()}>
-          {plan.status === "loading" && planIsCurrent ? waiting : plan.status === "done" && planIsCurrent ? t.coworkWeekAgain : t.coworkWeekPreview}
-        </button>
-        <p role="status" className={styles.weekStatus}>
-          {plan.status === "loading" && planIsCurrent ? waiting : plan.status === "failed" && planIsCurrent ? t.coworkWeekFailed : ""}
-        </p>
-        {plan.status === "done" && planIsCurrent && (
-          <>
-            {plan.note && <p className={styles.weekNote}>{plan.note}</p>}
-            <ol className={styles.days}>
-              {plan.days.map((d) => (
-                <li key={d.day}>
-                  <small>{dayLabel(d)}</small>
-                  {d.occasion && <small className={styles.occasion}>{t.weekFor(d.occasion)}</small>}
-                  <p className={styles.dayDoubt}>{d.objection}</p>
-                  <p className={styles.dayAngle}>
-                    <b>{t.coworkAngle}:</b> {d.angle}
-                  </p>
-                  <button type="button" onClick={() => useToday(d.objection)}>
-                    {t.coworkUseToday}
-                  </button>
-                </li>
-              ))}
-            </ol>
-            {plan.state && (
-              <form
-                className={styles.change}
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void changePlan();
-                }}
-              >
-                <label htmlFor="week-change">{t.weekChange}</label>
-                <input id="week-change" value={change} maxLength={MAX_CHANGE} placeholder={t.weekChangeHint} onChange={(e) => setChange(e.target.value)} />
-                <button disabled={change.trim().length < 2 || changing === "loading"}>{changing === "loading" ? t.weekChanging : t.weekChangeSend}</button>
-                <p role="status" className={styles.weekStatus}>
-                  {changing === "loading" ? t.weekChanging : changing === "failed" ? t.weekChangeFailed : ""}
-                </p>
-              </form>
-            )}
-          </>
-        )}
-      </section>
-
-      <section className={styles.connectorCheck} aria-labelledby="cowork-check">
-        <h2 id="cowork-check">{t.coworkCheck}</h2>
-        <p>{t.coworkCheckWhy}</p>
-        <button type="button" className={styles.checkButton} disabled={check.status === "loading"} onClick={() => void testConnector()}>
-          {check.status === "loading" ? t.coworkCheckWait : check.status === "done" ? t.coworkCheckAgain : t.coworkCheckButton}
-        </button>
-        <p role="status" className={styles.weekStatus}>
-          {check.status === "loading" ? t.coworkCheckWait : check.status === "done" ? t.coworkCheckOk : check.status === "failed" ? t.coworkCheckFailed : ""}
-        </p>
-        {check.status === "done" && (
-          <ul className={styles.tools}>
-            {check.tools.map((tool) => (
-              <li key={tool.name}>
-                <code>{tool.name}</code>
-                <span>{tool.title}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section aria-labelledby="cowork-setup">
-        <h2 id="cowork-setup">{t.coworkSetup}</h2>
-        <ol className={styles.steps}>
-          <li>
-            <b>{t.coworkStep1}</b>
-            <div className={styles.copyRow}>
-              <input id="cowork-url" aria-label={t.coworkUrl} readOnly value={CONNECTOR_URL} onFocus={(e) => e.currentTarget.select()} />
-              <button type="button" onClick={() => copy("url", CONNECTOR_URL)}>
-                {copied === "url" ? t.copiedTick : t.copy}
-              </button>
-            </div>
-            <p>{t.coworkStep1Help}</p>
-          </li>
-          <li>
-            <b>{t.coworkStep2}</b>
-            <a className={styles.download} href={SKILL_FILE} download="shutter-cowork-skill.md">
-              {t.coworkDownload}
-            </a>
-          </li>
-          <li>
-            <b>{t.coworkStep3}</b>
-            <div className={styles.pills} role="group" aria-label={t.coworkTime}>
-              <span>{t.coworkTime}</span>
-              {REMINDER_TIMES.map((value) => (
-                <button key={value} type="button" aria-pressed={time === value} onClick={() => setTime(value)}>
-                  {timeLabel(value)}
-                </button>
-              ))}
-            </div>
-            <div className={styles.pills} role="group" aria-label={t.coworkChannel}>
-              <span>{t.coworkChannel}</span>
-              {REMINDER_CHANNELS.map((value) => (
-                <button key={value} type="button" aria-pressed={channel === value} onClick={() => setChannel(value)}>
-                  {channelLabel(value)}
-                </button>
-              ))}
-            </div>
-            <label htmlFor="cowork-prompt">{t.coworkPrompt}</label>
-            <textarea id="cowork-prompt" readOnly rows={4} value={reminder} onFocus={(e) => e.currentTarget.select()} />
-            <button type="button" className={styles.copyPrompt} onClick={() => copy("prompt", reminder)}>
-              {copied === "prompt" ? t.copiedTick : t.coworkCopyPrompt}
-            </button>
-          </li>
-        </ol>
-      </section>
-
-      <a className={styles.openCowork} href={COWORK_URL} target="_blank" rel="noopener noreferrer">
-        {t.coworkOpen}
-      </a>
-    </details>
   );
 }

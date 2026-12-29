@@ -14,11 +14,24 @@ const PATHS = {
   share: "M12 15V4M8 7.6 12 3.6l4 4M5 12.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6.5",
   save: "M12 4v11M8 11.4l4 4 4-4M5 16.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5",
   film: "M4 6h16v12H4zM8 6v12M16 6v12M4 10h4M4 14h4M16 10h4M16 14h4",
+  keys: "M3.5 6.5h17v11h-17zM7 10h.01M10.3 10h.01M13.7 10h.01M17 10h.01M8 14h8",
+  week: "M4 6.5h16V20H4zM4 10.5h16M8 4v4M16 4v4",
+  shop: "M4 9.5 5.5 4h13L20 9.5M4 9.5c0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0 0 3 4 3 4 0M5.5 12v8h13v-8M10 20v-5h4v5",
+  captions: "M3.5 5.5h17v13h-17zM7 11h5M14 11h3M7 14.5h3M12 14.5h5",
+  voice: "M4 10v4M8 7v10M12 4.5v15M16 8v8M20 10.5v3",
+  headline: "M3.5 18.5 8 5.5l4.5 13M5.2 14h5.6M20 11.5v7M20 15a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
+  down: "m7 10 5 5 5-5",
+  next: "m9.5 6 6 6-6 6",
+  back: "m14.5 6-6 6 6 6",
+  bell: "M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15L6 16.5ZM10 20.5h4",
+  link: "M9.5 14.5l5-5M8 11l-2 2a3.5 3.5 0 0 0 5 5l2-2M16 13l2-2a3.5 3.5 0 0 0-5-5l-2 2",
 } as const;
 
 const SOLID = new Set<keyof typeof PATHS>(["stop", "play", "hang"]);
 
-export function Icon({ name, size = 24 }: { name: keyof typeof PATHS; size?: number }) {
+export type IconName = keyof typeof PATHS;
+
+export function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
   const solid = SOLID.has(name);
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" fill={solid ? "currentColor" : "none"} stroke="currentColor" strokeWidth={solid ? 1.4 : 1.9} strokeLinecap="round" strokeLinejoin="round">

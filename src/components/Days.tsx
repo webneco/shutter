@@ -14,8 +14,11 @@ function useToday(): string {
   return today;
 }
 
-/** The week as seven small shutters. One is up for each day the owner posted, and a tap puts a day right. */
-export function Days({ kept, onChange, tongue, ask }: { kept: Kept; onChange: (kept: Kept) => void; tongue: Tongue; ask?: boolean }) {
+/**
+ * The week as seven small shutters. One is up for each day the owner posted, and a tap puts a day right.
+ * After a video only the row is shown, and it asks for today's shutter.
+ */
+export function Days({ kept, onChange, tongue, after }: { kept: Kept; onChange: (kept: Kept) => void; tongue: Tongue; after?: boolean }) {
   const t = WORDS[tongue];
   const today = useToday();
   const week = weekOf(today);
@@ -25,15 +28,17 @@ export function Days({ kept, onChange, tongue, ask }: { kept: Kept; onChange: (k
   const name = (day: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(place, { ...options, timeZone: "UTC" }).format(noon(day));
 
   return (
-    <section className={styles.days} aria-label={t.days}>
-      <div className={styles.promise}>
-        <label htmlFor="goal">{t.daysPromise}</label>
-        <select id="goal" value={kept.goal} onChange={(e) => onChange({ ...kept, goal: Number(e.target.value) })}>
-          {GOALS.map((goal) => (
-            <option key={goal} value={goal}>{t.daysGoal(goal)}</option>
-          ))}
-        </select>
-      </div>
+    <section className={styles.days} data-after={after} aria-label={t.days}>
+      {!after && (
+        <>
+          <h3 id="promise">{t.daysPromise}</h3>
+          <div className={styles.goal} role="group" aria-labelledby="promise">
+            {GOALS.map((goal) => (
+              <button key={goal} type="button" aria-pressed={kept.goal === goal} onClick={() => onChange({ ...kept, goal })}>{t.daysGoal(goal)}</button>
+            ))}
+          </div>
+        </>
+      )}
       <ol>
         {week.map((day) => {
           const up = kept.days.includes(day);
@@ -54,10 +59,10 @@ export function Days({ kept, onChange, tongue, ask }: { kept: Kept; onChange: (k
         })}
       </ol>
       <p role="status">
-        <b>{t.daysCount(posted, kept.goal)}</b> {ask && !kept.days.includes(today) ? t.daysAsk : posted >= kept.goal ? t.daysDone : posted === 0 ? t.daysNone : ""}
+        <b>{t.daysCount(posted, kept.goal)}</b> {after && !kept.days.includes(today) ? t.daysAsk : posted >= kept.goal ? t.daysDone : posted === 0 ? t.daysNone : ""}
         {weeks > 1 && <> {t.daysWeeks(weeks)}</>}
       </p>
-      <small>{t.daysWhy}</small>
+      {!after && <small>{t.daysWhy}</small>}
     </section>
   );
 }

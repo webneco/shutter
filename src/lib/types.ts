@@ -6,6 +6,9 @@ export type Who = "aunty" | "uncle";
 export const MOODS = ["doubt", "annoyed", "hurry", "surprised", "satisfied"] as const;
 export type Mood = (typeof MOODS)[number];
 
+/** The owner answers this many times, then the customer gives in. */
+export const ANSWERS = 2;
+
 export type CustomerLine = {
   text: string;
   mood: Mood;

@@ -2,14 +2,13 @@ import { z } from "zod";
 import { newNumbers, wasSaid } from "@/lib/grounding";
 import { inOwnScript, languageOf, mixesLanguages, voiceFor, type Language } from "@/lib/languages";
 import { brokenLetters, misspelt } from "@/lib/spelling";
-import { MOODS, type CustomerLine, type Mood, type Post, type Voice, type Who } from "@/lib/types";
+import { ANSWERS, MOODS, type CustomerLine, type Mood, type Post, type Voice, type Who } from "@/lib/types";
 import { isEnglish } from "@/lib/typed";
 import { act } from "./acting";
 import { SarvamError, hear, judge, speak, think, translate } from "./sarvam";
 import type { TalkState } from "./state";
 
-/** The owner answers this many times, then the customer gives in. */
-export const ANSWERS = 2;
+export { ANSWERS };
 const MAX_LINE = 110;
 
 const PACE: Record<Mood, number> = {
