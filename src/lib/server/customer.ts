@@ -10,6 +10,8 @@ import type { TalkState } from "./state";
 
 export { ANSWERS };
 const MAX_LINE = 110;
+/** A line past this is still easy to say but harder to follow, so a shorter one as good is spoken first. */
+const EASY_LINE = 85;
 
 const PACE: Record<Mood, number> = {
   doubt: 1,
@@ -88,9 +90,9 @@ export function flaw(line: string, base: Pick<Base, "language">, said: string): 
   return null;
 }
 
-/** "उदर वाले" is a slip the model makes for "उधर वाले", and it turns the other shop into a belly. */
+/** "उदर वाले" is a slip the model makes for "उधर वाले", and it turns the other shop into a belly. "वाला वाला" is a stutter. */
 const tidy = (line: string) =>
-  line.replace(/["“”„«»]/g, "").replace(/उदर(?= वाल)/g, "उधर").replace(/\s+/g, " ").trim();
+  line.replace(/["“”„«»]/g, "").replace(/\s+/g, " ").replace(/उदर(?= वाल)/g, "उधर").replace(/(वाल[ाीे]) \1(?!\p{M})/gu, "$1").trim();
 
 const MAX_ASKS = 8;
 /** After this many tries the model answers without thinking first, which never runs long. */
@@ -203,7 +205,7 @@ async function best(base: Base, drafts: Draft[], talk: string, { vary = false, c
   );
   try {
     const said = await judge({ talk, drafts: Object.fromEntries(drafts.map(({ line }, i) => [`draft ${i + 1}`, line])) }, asked, JUDGE_MS);
-    const weighed = drafts.map((draft, i) => ({ draft, weight: said[`sense${i}`]! * said[`real${i}`]! * (answered ? said[`open${i}`]! : 1) })).sort((a, b) => b.weight - a.weight);
+    const weighed = drafts.map((draft, i) => ({ draft, weight: said[`sense${i}`]! * said[`real${i}`]! * (answered ? said[`open${i}`]! : 1) * (draft.line.length > EASY_LINE ? 0.75 : 1) })).sort((a, b) => b.weight - a.weight);
     console.info("judged", weighed.map(({ weight }) => weight.toFixed(2)).join(" "));
     const top = weighed.filter(({ weight }) => weight >= weighed[0]!.weight * CLOSE);
     return (vary ? top[Math.floor(Math.random() * top.length)]! : weighed[0]!).draft;
