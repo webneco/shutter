@@ -1,0 +1,3 @@
+<!doctype html><meta charset="utf-8"><title>frames</title><style>body{margin:0;background:#888;display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;align-content:flex-start}iframe{border:0;background:#fff}</style><script>
+const q=new URLSearchParams(location.search);for(const s of (q.get("s")||"390x780").split(",")){const [w,h]=s.split("x");const f=document.createElement("iframe");f.width=w;f.height=h;f.allow="microphone; clipboard-write; web-share; autoplay";f.src=q.get("p")||"/";document.body?document.body.append(f):addEventListener("DOMContentLoaded",()=>document.body.append(f))}
+</script>
