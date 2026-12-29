@@ -192,7 +192,10 @@ export function Shop() {
     if (live.current) live.current.covered = view !== "today" && !wide();
   }, [view]);
   // The newest words of a live call stay in sight.
-  useEffect(() => saidLast.current?.scrollIntoView({ block: "nearest" }), [callSaid]);
+  useEffect(() => {
+    // Newer browsers return a promise from scrollIntoView, so the effect must not hand it back to React.
+    saidLast.current?.scrollIntoView({ block: "nearest" });
+  }, [callSaid]);
   useEffect(() => {
     void hasMic().then((found) => {
       if (!found) setTyping(true);
