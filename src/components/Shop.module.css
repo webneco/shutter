@@ -69,7 +69,8 @@ span.chip {
 .top > * {
   pointer-events: auto;
 }
-.street:not([data-phase="shut"]) .top {
+.street:not([data-phase="shut"]) .top,
+.street[data-inner="true"] .top {
   display: none;
 }
 .sign {
@@ -905,7 +906,7 @@ span.chip {
   .speaks {
     top: 51.5%;
   }
-  .street .top {
+  .street[data-phase] .top {
     position: static;
     display: flex;
     grid-area: 1 / 1;
