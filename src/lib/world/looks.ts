@@ -216,17 +216,15 @@ export function cardLook(map: THREE.Texture, light: { value: THREE.Color }, opti
   });
 }
 
-/** The string of fairy lights round the opening. Each bulb shows what the voice did a moment ago. */
+/** The string of fairy lights round the opening. They shimmer slowly and never follow a voice. */
 export function bulbLook() {
   return new THREE.ShaderMaterial({
-    uniforms: { level: { value: new Float32Array(32) }, time: { value: 0 }, size: { value: 60 }, rest: { value: 0.5 } },
+    uniforms: { time: { value: 0 }, size: { value: 60 } },
     vertexShader: /* glsl */ `
-      attribute float order; attribute vec3 tint; uniform float level[32]; uniform float time, size, rest; varying vec3 vTint; varying float glow;
+      attribute float order; attribute vec3 tint; uniform float time, size; varying vec3 vTint; varying float glow;
       void main() {
-        float place = order * 30.0; int k = int(place); float heard = mix(level[k], level[k + 1], fract(place));
-        float twinkle = 0.75 + 0.25 * sin(time * 2.2 + order * 90.0);
-        glow = rest * twinkle + heard * 1.9; vTint = tint;
-        vec4 v = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * v; gl_PointSize = size * (0.55 + 0.6 * min(glow, 1.5)) / -v.z;
+        glow = 0.315 + 0.03 * sin(time * 1.4 + order * 90.0); vTint = tint;
+        vec4 v = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * v; gl_PointSize = size * (0.55 + 0.6 * glow) / -v.z;
       }`,
     fragmentShader: /* glsl */ `
       varying vec3 vTint; varying float glow;

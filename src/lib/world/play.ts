@@ -49,7 +49,7 @@ export class FilmPlayer {
     const near = ease(Math.min(1, Math.max(0, this.lean)));
     // The camera creeps in a little as she talks.
     const shot = mixShots(FAR, NEAR, near);
-    const view: View = { ...size, shot, open: 1, voice, time };
+    const view: View = { ...size, shot, open: 1, time };
     if (film.photo) {
       view.alone = true;
       view.shot = { ...shot, half: shot.half * 1.12, over: 0.52 };

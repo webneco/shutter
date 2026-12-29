@@ -378,7 +378,7 @@ export class LiveShop {
     const body = this.actor.step(mind, step);
 
     const size = this.pace.fit(this.canvas.width, this.canvas.height);
-    const shown = world.draw({ ...size, shot: this.shot, open, voice: this.voice, time, look: this.still ? undefined : this.look, empty: this.walk === null }, body, step);
+    const shown = world.draw({ ...size, shot: this.shot, open, time, look: this.still ? undefined : this.look, empty: this.walk === null }, body, step);
     ctx.drawImage(shown, 0, 0, FRAME.width, this.height);
 
     if (this.home) return;

@@ -39,8 +39,6 @@ export type View = {
   shift?: [number, number];
   /** 0 is closed, 1 is up. */
   open: number;
-  /** The owner's voice, 0 to 1. The fairy lights and the bulb follow it. */
-  voice: number;
   time: number;
   /** Only her, with nothing behind, to stand in front of the owner's photo. */
   alone?: boolean;
@@ -118,8 +116,6 @@ export class World {
   private roller!: THREE.Mesh;
   private rays!: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private bulbs!: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private lamp!: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  private halo!: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private auto!: THREE.Mesh;
   private street!: THREE.ShaderMaterial;
   private shadows: THREE.Mesh[] = [];
@@ -134,8 +130,6 @@ export class World {
   private wanted: ShopKind = "general";
   private coming: { kind: ShopKind; from: THREE.Color } | null = null;
   private through = 0;
-  private heard: number[] = [];
-  private heardAt = -1;
   private count = 0;
 
   private constructor(
@@ -269,14 +263,13 @@ export class World {
     this.set.add(this.bulbs);
 
     // The bare bulb over the counter.
-    this.lamp = add(new THREE.SphereGeometry(0.034, 20, 14).scale(1, 1.25, 1), new THREE.MeshBasicMaterial({ color: "#fff0cf", toneMapped: false }), 12) as typeof this.lamp;
-    this.lamp.position.set(0.33, 2.09, 0.95);
+    const lamp = add(new THREE.SphereGeometry(0.034, 20, 14).scale(1, 1.25, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.93, 0.8), toneMapped: false }), 12);
+    lamp.position.set(0.33, 2.09, 0.95);
     const cord = add(new THREE.CylinderGeometry(0.0035, 0.0035, 0.8).translate(0, 0.45, 0), new THREE.MeshBasicMaterial({ color: "#191512" }), 12);
-    cord.position.copy(this.lamp.position);
+    cord.position.copy(lamp.position);
     const cap = add(new THREE.CylinderGeometry(0.016, 0.02, 0.05).translate(0, 0.058, 0), new THREE.MeshBasicMaterial({ color: "#2a2320" }), 12);
-    cap.position.copy(this.lamp.position);
-    this.halo = add(new THREE.PlaneGeometry(1, 1), haloLook(), 13) as typeof this.halo;
-    this.halo.position.copy(this.lamp.position);
+    cap.position.copy(lamp.position);
+    add(new THREE.PlaneGeometry(0.5, 0.5), haloLook(), 13).position.copy(lamp.position);
     this.scene.add(this.set);
 
     // Her gold and her eyes mirror the same shop and street.
@@ -405,7 +398,7 @@ export class World {
 
   /** Draws one picture. The result stays on `canvas` until the next one. */
   draw(view: View, body: Body | null, dt: number): HTMLCanvasElement {
-    const { width, height, shot, open, voice, time } = view;
+    const { width, height, shot, open, time } = view;
     const [lookX, lookY] = view.look ?? [0, 0];
     const size = this.renderer.getSize(new THREE.Vector2());
     if (size.x !== width || size.y !== height) this.renderer.setSize(width, height, false);
@@ -414,16 +407,13 @@ export class World {
     if (body) this.stand(body, dt);
     this.aunty.visible = !!body && !view.empty;
     this.set.visible = !view.alone;
-    this.remember(voice, time);
 
-    // The shop is dim until the shutter lets the day in, and dims a little again while the owner talks.
+    // The shop is dim until the shutter lets the day in. After that no light moves with a voice: it reads as a flicker.
     const day = open * open * (3 - 2 * open);
-    const hush = 1 - Math.min(1, voice * 1.4) * 0.16;
-    this.light.value.setScalar(hush);
-    this.indoor.value.setRGB(0.5 + 0.5 * day, 0.42 + 0.58 * day, 0.34 + 0.66 * day).multiplyScalar(hush * (1 + voice * 0.12));
+    this.indoor.value.setRGB(0.5 + 0.5 * day, 0.42 + 0.58 * day, 0.34 + 0.66 * day);
     this.key.intensity = 3.7 * (0.45 + 0.55 * day);
     this.sun.intensity = view.alone ? 2 : 2.8 * day;
-    this.glow.intensity = view.alone ? 0 : 0.12 + voice * 1.5;
+    this.glow.intensity = view.alone ? 0 : 0.12;
     this.scene.environmentIntensity = 0.95;
 
     if (!view.alone) {
@@ -431,9 +421,6 @@ export class World {
       this.roller.position.set(0, 1.21875 + open * 2.4, 0.12);
       this.rays.visible = open > 0 && open < 1;
       this.rays.material.uniforms.power!.value = Math.sin(Math.min(1, open * 1.5) * Math.PI) * 0.5;
-      this.lamp.material.color.setRGB(1, 0.93 + voice * 0.07, 0.8 + voice * 0.2);
-      this.halo.scale.setScalar(0.5 + voice * 0.5);
-      this.halo.material.uniforms.power!.value = 0.5 + voice * 0.4;
       const round = (time + 1.5) % 17;
       this.auto.visible = open > 0.1 && round < 5;
       this.auto.position.set(-8.5 + round * 3.4, ROAD + 0.93 + Math.abs(Math.sin(time * 9)) * 0.012, -9.4);
@@ -441,10 +428,8 @@ export class World {
       // Close up, the far side of the road goes a little soft, as through a lens.
       this.street.uniforms.blur!.value = Math.min(1, Math.max(0, (0.335 - shot.half) / 0.07)) * 0.75;
       const bulbs = this.bulbs.material.uniforms;
-      for (let i = 0; i < 32; i++) (bulbs.level!.value as Float32Array)[i] = this.heard[this.heard.length - 1 - i] ?? 0;
       bulbs.time!.value = time;
       bulbs.size!.value = (width * 0.075) / (shot.half * 2);
-      bulbs.rest!.value = 0.42;
       for (const [i, side] of (["Left", "Right"] as const).entries()) this.shade(this.shadows[i]!, side, !!body && !view.empty);
     }
 
@@ -469,16 +454,6 @@ export class World {
     mesh.position.z = hand.z;
     const above = hand.y - COUNTER;
     (mesh.material as THREE.ShaderMaterial).uniforms.power!.value = on && hand.z > 0.24 ? Math.max(0, 0.75 - above * 5) : 0;
-  }
-
-  /** Keeps the last second of the voice, so it can run along the lights. */
-  private remember(voice: number, time: number) {
-    const now = Math.floor(time * 30);
-    if (now < this.heardAt || now - this.heardAt > 30) this.heard = [];
-    if (now === this.heardAt) return;
-    this.heardAt = now;
-    this.heard.push(voice);
-    if (this.heard.length > 40) this.heard.shift();
   }
 
   /** Straight to a pose, for a still picture. */

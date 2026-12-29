@@ -582,8 +582,14 @@ export function Shop() {
     const began = performance.now();
     const level = () => mic.current?.level ?? 0;
     live.current!.hearing = level;
-    let raf = requestAnimationFrame(function follow() {
-      meter.current?.style.setProperty("--level", level().toFixed(3));
+    let shown = 0;
+    let last = began;
+    let raf = requestAnimationFrame(function follow(now) {
+      // The ring swells and settles with the voice. Following every syllable, it would flash.
+      const heard = level();
+      shown += (heard - shown) * (1 - Math.exp((Math.min(0, last - now) / 1000) * (heard > shown ? 9 : 2.5)));
+      last = now;
+      meter.current?.style.setProperty("--level", shown.toFixed(3));
       meter.current?.style.setProperty("--gone", Math.min(1, (performance.now() - began) / 1000 / MAX_ANSWER_SECONDS).toFixed(4));
       raf = requestAnimationFrame(follow);
     });
