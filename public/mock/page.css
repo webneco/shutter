@@ -1,0 +1,29 @@
+:root{color-scheme:light}
+html{scroll-behavior:smooth}
+body{margin:0;background:#0c2e29;color:#fff;font:500 17px/1.6 var(--text);overflow-x:clip}
+.in{max-width:1240px;margin:0 auto;padding:0 18px}
+h1.x{font:800 clamp(34px,7vw,52px)/1.08 var(--text);margin:0 0 12px;text-wrap:balance}
+h2.x{font:800 clamp(27px,5vw,38px)/1.15 var(--text);margin:0 0 8px;text-wrap:balance}
+.lead{max-width:34em;margin:0 0 18px;font-size:18px}
+.hero{display:grid;gap:28px;padding:34px 0 46px;justify-items:center}
+.hero>div:first-child{width:100%}
+.proto{position:relative;width:min(100%,390px)}
+.proto .ph{width:100%;height:min(780px,calc(100svh - 40px));min-height:640px;box-shadow:0 0 0 7px #0b0705,0 24px 60px rgb(0 0 0/.5)}
+.jump{display:flex;flex-wrap:wrap;gap:8px;margin:0}
+.jump button{min-height:46px;padding:2px 18px 0;border:0;border-radius:99px;background:#17806e;color:#fff;font:700 16px var(--text);cursor:pointer}
+.jump button.on{background:var(--yellow);color:var(--ink)}
+.band{background:var(--paper);color:var(--ink);padding:44px 0}
+.band.d{background:none;color:#fff}
+.gal{display:flex;gap:22px;overflow-x:auto;scroll-snap-type:x mandatory;padding:10px 18px 18px;margin:12px -18px 0}
+.gal figure{flex:none;width:273px;margin:0;scroll-snap-align:center}
+.gal .z{width:273px;height:546px}
+.gal .ph{zoom:.7;pointer-events:none}
+.gal figcaption{margin-top:12px;line-height:1.4;font-size:16px}.gal figcaption b{display:block;font-size:18px}
+.wb{overflow:hidden;border-radius:18px;margin:16px 0 26px;box-shadow:0 14px 40px rgb(0 0 0/.35)}
+.wb .web{transform-origin:0 0;pointer-events:none}
+.ft{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr));gap:10px 44px;margin-top:20px}
+.ft h3{font:800 20px/1.3 var(--text);margin:14px 0 4px;color:var(--red)}
+.ft div div{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:8px 0;border-top:1px solid #e6d5b6;font-size:16px;line-height:1.35}
+.ft div div b{font-weight:700}
+@media(min-width:900px){.hero{grid-template-columns:1fr 390px;align-items:center;gap:80px;padding:44px 0 60px}.gal figure{width:312px}.gal .z{width:312px;height:624px}.gal .ph{zoom:.8}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
