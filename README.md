@@ -36,9 +36,9 @@ She asks the practical things buyers of those goods need to know before they pay
 
 Every screen has one big button. The rest is one tap away: a photo, the shop's name, other headlines, captions and dubs sit along the edge of the video, and the promise, the seven-day plan and the morning reminder live under **My week**.
 
-| She asks, you type | Or you speak, and she doubts your words | The talk is a video | What people see |
+| She asks, you type | Or you speak, and she picks at your words | The talk is a video | What people see |
 | --- | --- | --- | --- |
-| ![The customer asks in Hindi whether the anklets will turn black, and the owner types an answer](docs/type.webp) | ![The page shows the answer it heard, and the customer doubts those same words](docs/answer.webp) | ![The finished video with a play button and the button Make the video](docs/video-ready.webp) | ![A frame of the finished talk with a painted headline, Hindi captions and English captions](docs/finished-talk.webp) |
+| ![The customer asks in Hindi whether the anklets will turn black, and the owner types an answer](docs/type.webp) | ![The page shows the answer it heard, and the customer asks what follows from those same words](docs/answer.webp) | ![The finished video with a play button and the button Make the video](docs/video-ready.webp) | ![A frame of the finished talk with a painted headline, Hindi captions and English captions](docs/finished-talk.webp) |
 
 It works in 11 languages: Hindi, Marathi, English, Gujarati, Tamil, Telugu, Kannada, Bengali, Malayalam, Punjabi and Odia.
 
@@ -90,8 +90,8 @@ Times are from the live site on a laptop, on 27 December 2026 unless a row says 
 
 | What | Result |
 | --- | --- |
-| Her first doubt | 3.4 to 5.1 seconds, 3 talks |
-| Her reply to an answer | 2.0 to 5.1 seconds, 8 spoken answers; 2.2 and 3.7 seconds of server time for two typed in English letters |
+| Her first question | 3.2 to 9.6 seconds in nine talks on 29 December, two or three at a time, half of them under 4.5 |
+| Her reply to an answer | 2.0 to 5.1 seconds, 8 spoken answers; 3.8 to 6.6 seconds for nine typed ones on 29 December |
 | English typed in 10 languages | On 28 December, 20 short answers, two in each language, all became real sentences. Put back into English, all 20 kept their meaning. An earlier test that day had 16 of 18 right: coffee beans "roasted every morning" were also eaten in Telugu, and both that and an umbrella in the wind are right now. Each answer took 1.7 to 12.8 seconds, half of them under 5.3, and the slow ones waited for the voice. No native speaker has checked them yet |
 | A 7-day plan | 30 to 50 seconds, and 7 to 12 for a change to it |
 | A dub into another language | 67 and 72 seconds, 2 dubs on 25 December |
