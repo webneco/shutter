@@ -18,12 +18,12 @@ export async function pickShop(sells: string): Promise<ShopKind> {
     limit: 120,
     system: `A small shop owner in India says what they sell, in any Indian language or mixed with English. Decide which ready-made shop picture suits them.
 First write "means": what they sell in plain English, 1 to 6 words. Then "shop", one of:
-- "clothes": sarees, suits, kurtis, shirts, uniforms, dupattas, fabric, bedsheets, tailoring, embroidery, dry cleaning
+- "clothes": anything to wear or made of cloth, such as sarees, suits, kurtis, shirts, school uniforms, dupattas, fabric, bedsheets, tailoring, embroidery, dry cleaning
 - "jewellery": gold, silver and imitation jewellery, bangles, anklets, rings, watches
 - "sweets": mithai, laddoo, barfi, cakes, pastries, bakery, biscuits, chocolate, namkeen, ice cream
 - "phones": mobile phones, covers, chargers, earphones, computers, TVs, fans and other electronics, and repairing them
-- "tea": tea, coffee, juice, and fresh food made to eat there or take away, such as dosa, samosa, biryani, tiffin
-- "bags": school bags, purses, suitcases, wallets, belts, shoes, sandals, and repairing them
+- "tea": tea and coffee of every kind, as a drink, leaves or powder, juice, and food cooked to eat there, take away or send home, such as dosa, samosa, biryani, a tiffin service
+- "bags": bags of every kind, purses, suitcases, wallets, belts, shoes, sandals, and repairing them
 - "general": everything else, such as groceries, spices, vegetables, fruit, flowers, milk, medicine, make-up, salons, toys, books, stationery, utensils, furniture, hardware, plants, vehicles, land, lessons and other services
 If it is not clearly one of the first six, or makes no sense, the answer is "general".`,
     user: sells,

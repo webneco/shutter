@@ -5,7 +5,7 @@ import { SAMPLE } from "@/lib/sample";
 import { withinBudget } from "@/lib/server/budget";
 import { fail, failFrom, missingKey, tooMany } from "@/lib/server/http";
 import { pickShop } from "@/lib/server/shop";
-import { SHOPS, type ShopKind } from "@/lib/shops";
+import type { ShopKind } from "@/lib/shops";
 import { WORDS } from "@/lib/words";
 
 export const maxDuration = 30;
@@ -13,6 +13,8 @@ export const maxDuration = 30;
 const Body = z.object({ sells: z.string().trim().min(2).max(60) });
 const MONTH = 30 * 24 * 60 * 60;
 
+/** Kept answers belong to one wording of the question. A new wording starts afresh. */
+const ASKED = "shop-2";
 /** The page's own examples are asked by everyone, so their answers are kept. What an owner writes is not. */
 const EXAMPLES = new Set<string>([...WORDS.en.examples, ...WORDS.hi.examples, SAMPLE.sells]);
 
@@ -23,7 +25,7 @@ export async function POST(request: Request) {
   if (!body.success) return fail("bad_request", 400);
   const { sells } = body.data;
   try {
-    const cache = EXAMPLES.has(sells) ? getCache({ namespace: `shop:${SHOPS.join()}` }) : null;
+    const cache = EXAMPLES.has(sells) ? getCache({ namespace: ASKED }) : null;
     let shop = (await cache?.get(sells)) as ShopKind | undefined;
     if (!shop) {
       const noKey = missingKey();
