@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/banner-dark.svg">
+  <img src="docs/img/banner-light.svg" alt="Shutter. Answer one customer by voice, get today&#x27;s shop video." width="100%">
+</picture>
+
 # Shutter (शटर)
 
 **Answer one doubtful customer by voice, get today's shop video.**
@@ -131,3 +136,7 @@ Next.js and TypeScript. The talk and the video are in [`Shop.tsx`](src/component
 ## License
 
 MIT
+
+---
+
+If Shutter is useful to you, please give this repo a star. It helps other people find it.
